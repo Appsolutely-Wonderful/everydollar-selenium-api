@@ -37,8 +37,11 @@ class EveryDollarAPI:
     MERCHANT_INPUT_XPATH = "//input[@name='merchant']"
     SELECTOR_TYPE_EXPENSE = "//label[.='Expense']"
     SELECTOR_TYPE_INCOME = "//label[.='Income']"
+    MORE_OPTIONS_BTN_ID = "TransactionModal_moreOptions"
+    NOTE_INPUT_CSS = "textarea#note.TransactionForm-input.input"
     TRANSACTION_SUBMIT_BTN_ID = "TransactionModal_submit"
     timeout = 30 # seconds
+    
     def __init__(self, headless):
         """
         Initializes the selenium driver
@@ -115,7 +118,7 @@ class EveryDollarAPI:
 
     def _enter_amount(self, amount):
         """
-        Enters date into the form.
+        Enters amount into the form.
 
         input:
             amount - float
@@ -147,6 +150,48 @@ class EveryDollarAPI:
         """
         merch_input = self.driver.find_element(By.XPATH, self.MERCHANT_INPUT_XPATH)
         merch_input.send_keys(merchant)
+        
+    def _expand_more_options(self):
+        """
+        Expands the "More Options" section if it's not already expanded.
+        This section contains the note field.
+        """
+        try:
+            # Look for the "More Options" button
+            more_options_button = self.driver.find_element(By.ID, self.MORE_OPTIONS_BTN_ID)
+            
+            # Check if the button text indicates we need to expand
+            button_text = more_options_button.text
+            
+            # If the button doesn't say "- Fewer Options", we need to click it to expand
+            if "- Fewer Options" not in button_text:
+                more_options_button.click()
+                # Wait a moment for the section to expand
+                sleep(1)
+                return True
+            return True
+        except Exception as e:
+            print(f"Could not find or expand More Options section: {e}")
+            return False
+
+    def _enter_note(self, note):
+        """
+        Enters a note into the transaction form.
+        
+        input:
+            note - string
+        """
+        if note:
+            # First expand the More Options section to reveal the note field
+            if self._expand_more_options():
+                try:
+                    # Find and fill the note field
+                    note_input = self.driver.find_element(By.CSS_SELECTOR, self.NOTE_INPUT_CSS)
+                    note_input.send_keys(note)
+                    return True
+                except Exception as e:
+                    print(f"Error entering note: {e}")
+            return False
 
     def _submit_transaction(self):
         """
@@ -155,11 +200,22 @@ class EveryDollarAPI:
         submit_btn = self.driver.find_element(By.ID, self.TRANSACTION_SUBMIT_BTN_ID)
         submit_btn.click()
 
-
-    def add_transaction(self, date: datetime , merchant: str, amount: float, type: str = 'expense'):
+    def add_transaction(self, date: datetime, merchant: str, amount: float, type: str = 'expense', note: str = None):
+        """
+        Adds a transaction to EveryDollar
+        
+        input:
+            date - datetime object (only month, day, and year are used)
+            merchant - string representing who was paid
+            amount - float - the transaction amount
+            type - string - the transaction type: expense or income
+            note - string (optional) - a note to add to the transaction
+        """
         self._open_transaction_menu()
         self._transaction_type(type)
         self._enter_amount(amount)
         self._enter_date(date)
         self._enter_merchant(merchant)
+        if note:
+            self._enter_note(note)
         self._submit_transaction()
