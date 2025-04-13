@@ -10,9 +10,10 @@ All functions are encapsulated by the EveryDollarAPI class
 ### `EveryDollarAPI.login(username, password)`
 Logs in to the EveryDollar web page, this must be done first
 
-### `EveryDollarAPI.add_transaction(date, merchant, amount, type)`
+### `EveryDollarAPI.add_transaction(date, merchant, amount, type, note=None)`
 Adds an uncategorized transaction to the account
 - date - datetime object (only month, day, and year are used)
 - merchant - string representing who was paid
 - amount - float - the transaction amount
 - type - string - the transaction type: expense or income
+- note - string (optional) - a note to add to the transaction
