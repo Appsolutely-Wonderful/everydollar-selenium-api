@@ -8,6 +8,11 @@ For environment setup, testing, browser checks, and packaging status,
 see the [development guide](docs/DEVELOPMENT.md).
 For forking, branches, and pull requests, see [Contributing](CONTRIBUTING.md).
 
+The [unit-test workflow](.github/workflows/unit-tests.yml) tests Python 3.11 and 3.15
+across three macOS/Windows combinations without live credentials. [Dependabot](.github/dependabot.yml)
+checks Python and GitHub Actions updates weekly. See the development guide for
+local commands and the distinction between configured checks and verified runs.
+
 # Usage
 All functions are encapsulated by the EveryDollarAPI class
 

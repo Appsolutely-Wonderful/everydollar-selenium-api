@@ -41,18 +41,20 @@ inspection command can select Firefox or Chromium.
 ### macOS/Linux shell
 
 ```bash
-.venv/bin/python -W error -m unittest discover -s tests -v
+.venv/bin/python -W error -m scripts.run_unit_tests
 ```
 
 ### Windows PowerShell
 
 ```powershell
-.\.venv\Scripts\python.exe -W error -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -W error -m scripts.run_unit_tests
 ```
 
 The tests mock browser interactions and require no installed browser, driver,
 network connection, or EveryDollar credentials after dependencies are installed.
-Run discovery specifically from `tests/` to keep the live example separate.
+The runner discovers only `tests/test*.py`, reports the test count, and exits
+nonzero for failing tests, import errors, a missing tests directory, or zero
+discovered tests. Run it from this repository's root.
 
 Baseline tests cover existing Firefox constructor calls in both display modes
 and expense/income transaction form interactions. Keep those tests passing when
@@ -61,6 +63,42 @@ adding browser support; add tests for new behavior before implementing it.
 The root `test.py` is a manual example, not an automated test. It imports local
 credentials, logs into EveryDollar, and creates two real transactions. Do not
 run it to check whether the automated suite passes.
+
+## GitHub validation and dependency updates
+
+The [unit-test workflow](../.github/workflows/unit-tests.yml) runs for pull
+requests targeting `main`, pushes to `main`, and manual dispatch. It covers
+three combinations: Windows with CPython 3.15, and macOS with CPython 3.11
+and 3.15. Intermediate Python versions are outside routine CI. The project has
+no packaging metadata declaring a minimum Python version. Superseded runs are
+cancelled; pip downloads are cached by platform, Python version, and requirements.
+
+Each job checks out the proposed revision with read-only repository permissions
+and no persisted credentials, installs the checked-in dependency pins from
+public PyPI, runs `python -m pip check`, and invokes the same guarded test runner.
+No credentials, live-site checks, driver installation, or browser launch are
+part of unit CI. Future browser integration will start as four manually dispatched
+jobs: Windows/macOS × Firefox/Chromium, using local fixtures and the highest
+supported Python version (currently 3.15). Implementation follows browser support.
+Automated live EveryDollar validation is deferred; no contributor credentials
+are required or requested.
+
+Job/check names are configured as `Unit tests (<runner>, Python <version>)`,
+for example `Unit tests (windows-latest, Python 3.15)`. Maintainers can require
+the three matrix checks after observing their actual run results. Repository
+branch-protection settings are not changed by the workflow. Fork contributions
+may need a maintainer to approve the first workflow run.
+
+The [Dependabot configuration](../.github/dependabot.yml) checks Python
+requirements and GitHub Actions every Monday at 09:00 UTC. Each ecosystem is
+limited to five open version-update PRs. Minor/patch changes are grouped within
+their ecosystem; major updates stay separate. Update PRs run the usual tests
+and are not automatically merged. GitHub security-update limits and behavior
+are separate from the configured version-update PR limits.
+
+Dependabot configuration must reach the default branch before its update
+activity can be verified. Local test results and configuration linting do not
+establish that the hosted matrix or scheduled dependency updates have run.
 
 ## Check real browser startup separately
 

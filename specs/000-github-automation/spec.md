@@ -1,8 +1,8 @@
 # Feature Specification: GitHub automation
 
-**Feature Branch**: To be created when implementation begins
+**Feature Branch**: `000-github-automation`
 **Created**: 2026-12-15
-**Status**: Draft; automation is not implemented by this baseline branch.
+**Status**: Implemented locally; hosted validation pending.
 **Input**: Establish automated unit-test validation and dependency maintenance for an open-source Python project supporting macOS and Windows.
 
 ## User Scenarios & Testing
@@ -78,17 +78,32 @@ dependency update produces a pull request whose test checks run normally.
 - **SC-005**: The development guide documents how to reproduce the checks locally
   and distinguishes unit results from opt-in real-browser/live-site validation.
 
-## Decisions Required Before Implementation
+## Agreed Decisions
 
-- Supported Python versions, including the minimum version.
-- Stable check names and any upstream-required contribution checks.
-- The maximum number of simultaneous dependency update pull requests and whether
-  compatible updates should be grouped.
+- Routine unit CI uses three jobs: Windows with CPython 3.15, and macOS with
+  CPython 3.11 and 3.15. Intermediate Python versions are outside routine CI.
+  This adds no runtime version check or packaging metadata.
+- Cancel superseded workflow runs and cache pip downloads with setup-python
+  keys that include platform, Python version, and requirements content.
+- Future browser integration uses four jobs: Windows/macOS with Firefox/Chromium,
+  all on the highest supported Python version (currently 3.15). Start with manual
+  dispatch and local fixtures; implementation follows browser support.
+- Automated live EveryDollar validation is deferred. Contributor credentials
+  are not required or requested.
+- Stable check names are `Unit tests (<runner>, Python <version>)`, using
+  `macos-latest` and `windows-latest` as the runner labels.
+- Dependabot checks weekly for both ecosystems, allows up to five open version
+  update PRs per ecosystem, groups minor/patch updates within each ecosystem,
+  and leaves major updates separate. Updates do not auto-merge.
+- Default-branch and PR validation target `main`; manual dispatch is available.
+  Use ordinary pull-request events and minimal read-only repository permissions.
+- Existing branch-protection settings remain maintainer-controlled. No additional
+  upstream-required checks have been established by this implementation.
 
 ## Scope and Relationships
 
 This reserved `000` feature covers repository-wide automation. It does not add packaging,
 public publishing, release automation, live account tests, or automatic merging.
 License adoption, security contact policy, and enforcement of repository settings
-remain maintainer decisions. Creating this specification does not configure
-workflows or Dependabot yet.
+remain maintainer decisions. Hosted validation and actual Dependabot activity
+must be recorded separately from local checks of their configuration.
