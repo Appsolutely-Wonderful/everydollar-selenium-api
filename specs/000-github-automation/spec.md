@@ -1,0 +1,94 @@
+# Feature Specification: GitHub automation
+
+**Feature Branch**: To be created when implementation begins
+**Created**: 2026-12-15
+**Status**: Draft; automation is not implemented by this baseline branch.
+**Input**: Establish automated unit-test validation and dependency maintenance for an open-source Python project supporting macOS and Windows.
+
+## User Scenarios & Testing
+
+### User Story 1 - Validate contributions automatically (Priority: P1)
+
+As a maintainer, I want each proposed change checked automatically so regressions
+are visible before I merge it, including contributions from forks.
+
+**Independent Test**: Open a test pull request and verify that the automated
+suite runs without credentials, account access, or browser installation.
+
+**Acceptance Scenarios**:
+
+1. **Given** a pull request targeting the default branch, **When** its code changes,
+   **Then** automated tests run and report their result on the proposed revision.
+2. **Given** a supported Python/platform combination, **When** tests pass locally,
+   **Then** the same documented test command is used in automation.
+3. **Given** a deliberately failing test, **When** automation runs, **Then** the
+   corresponding check fails rather than reporting a successful empty suite.
+4. **Given** a contributor's fork, **When** its tests run, **Then** no repository
+   secrets or write permissions are required.
+
+### User Story 2 - Maintain dependencies (Priority: P2)
+
+As a maintainer, I want update proposals for Python dependencies and workflow
+actions so I can review compatibility through the same pull-request checks.
+
+**Independent Test**: Validate the update configuration and confirm an eligible
+dependency update produces a pull request whose test checks run normally.
+
+**Acceptance Scenarios**:
+
+1. **Given** an available update to a dependency declared in `requirements.txt`,
+   **When** the scheduled check runs, **Then** an update can be proposed for review.
+2. **Given** an available update to a workflow action, **When** its scheduled check
+   runs, **Then** that update can also be proposed for review.
+3. **Given** an update pull request, **When** tests fail, **Then** the failure is
+   visible and the update is not automatically merged.
+
+## Requirements
+
+- **FR-001**: Run the credential-free automated test suite for pull requests,
+  updates to the default branch, and manually requested validation.
+- **FR-002**: Include both macOS and Windows in the platform matrix. Select and
+  document the supported Python versions before finalizing the matrix.
+- **FR-003**: Install dependencies from checked-in declarations using public
+  package sources; do not require a developer's corporate package-index settings.
+- **FR-004**: Test discovery must exclude the root live `test.py` example and must
+  not log into EveryDollar or create transactions.
+- **FR-005**: Treat test failures, missing dependencies, and an unexpectedly empty
+  test suite as failures. Preserve actionable diagnostic output.
+- **FR-006**: Pull-request validation must work for forks with minimal read-only
+  repository permissions and without exposing secrets to contributed code.
+- **FR-007**: Configure Dependabot checks for Python requirements and GitHub Actions
+  updates, initially on a weekly schedule, with a bounded number of open proposals.
+- **FR-008**: Dependency updates must run the normal tests and require review;
+  automatic merging and releases are outside this feature.
+- **FR-009**: Validate workflow and update configuration, and document the check
+  names maintainers can select for branch protection. Repository protection
+  settings are a separate maintainer-controlled operation.
+- **FR-010**: Cache dependencies only with keys that account for the platform,
+  Python version, and dependency declarations if caching is introduced.
+
+## Success Criteria
+
+- **SC-001**: A current-revision pull request has passing checks on the selected
+  macOS/Windows and Python matrix, with test counts visible in run evidence.
+- **SC-002**: A deliberate regression fails the checks on the affected combination.
+- **SC-003**: Tests run without an installed browser or live account credentials.
+- **SC-004**: Dependency update configuration is accepted, and actual update
+  pull requests receive the normal validation checks when updates are available.
+- **SC-005**: The development guide documents how to reproduce the checks locally
+  and distinguishes unit results from opt-in real-browser/live-site validation.
+
+## Decisions Required Before Implementation
+
+- Supported Python versions, including the minimum version.
+- Stable check names and any upstream-required contribution checks.
+- The maximum number of simultaneous dependency update pull requests and whether
+  compatible updates should be grouped.
+
+## Scope and Relationships
+
+This reserved `000` feature covers repository-wide automation. It does not add packaging,
+public publishing, release automation, live account tests, or automatic merging.
+License adoption, security contact policy, and enforcement of repository settings
+remain maintainer decisions. Creating this specification does not configure
+workflows or Dependabot yet.

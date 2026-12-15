@@ -1,0 +1,177 @@
+# Development
+
+These instructions assume an existing checkout. Run commands from this
+repository's root. For forking, branches, and pull requests, see
+[CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Prepare a Python environment
+
+Install Python 3 with working SSL support, then create an isolated environment.
+Run the commands for your shell from the repository root. Activation is not
+required; invoke the virtual environment's Python directly.
+
+### macOS/Linux shell
+
+```bash
+python3 -c 'import ssl; print(ssl.OPENSSL_VERSION)'
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip check
+```
+
+### Windows PowerShell
+
+```powershell
+py -3 -c "import ssl; print(ssl.OPENSSL_VERSION)"
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+```
+
+The repository ignores `.venv/`; do not share an environment with another project.
+
+Use the checked-in dependency pins when establishing a baseline. The current
+dependency set uses Selenium 4.7.2. Treat local validation evidence as distinct
+from a declaration of a supported Python version range or current-browser
+compatibility. The baseline library currently starts Firefox only; the standalone
+inspection command can select Firefox or Chromium.
+
+## Run automated tests
+
+### macOS/Linux shell
+
+```bash
+.venv/bin/python -W error -m unittest discover -s tests -v
+```
+
+### Windows PowerShell
+
+```powershell
+.\.venv\Scripts\python.exe -W error -m unittest discover -s tests -v
+```
+
+The tests mock browser interactions and require no installed browser, driver,
+network connection, or EveryDollar credentials after dependencies are installed.
+Run discovery specifically from `tests/` to keep the live example separate.
+
+Baseline tests cover existing Firefox constructor calls in both display modes
+and expense/income transaction form interactions. Keep those tests passing when
+adding browser support; add tests for new behavior before implementing it.
+
+The root `test.py` is a manual example, not an automated test. It imports local
+credentials, logs into EveryDollar, and creates two real transactions. Do not
+run it to check whether the automated suite passes.
+
+## Check real browser startup separately
+
+The baseline `EveryDollarAPI` requires Firefox and geckodriver. The standalone
+inspection command supports Firefox and Chromium; install the selected browser
+and provide its compatible driver.
+
+The project pins Selenium 4.7.2. If Selenium cannot find or manage a compatible
+driver for the installed browser, install the matching driver yourself and make
+it available on `PATH`. Confirm the browser and driver versions before testing;
+browser auto-updates can make an existing driver incompatible. A supplied
+`browser_binary` selects the browser executable and does not set the driver path.
+
+For a baseline library browser smoke check:
+
+1. Record the operating system, Python, Selenium, browser, and driver versions.
+2. Construct `EveryDollarAPI(headless=True)` and load a harmless local or
+   `data:` page, checking that the expected content loads.
+3. Repeat with `headless=False` where a display is available.
+4. Verify that Firefox and geckodriver are discoverable on the current machine.
+5. Ensure the WebDriver session is terminated, including when the check fails.
+6. Record results separately from mocked tests and identify unavailable combinations.
+
+No account login or transaction creation is needed. The existing cleanup code
+calls `driver.close()`, which closes a window rather than guaranteeing complete
+session termination; smoke-check teardown must account for that limitation.
+
+The existing library constructor is Firefox-only. Browser selection shown in
+the inspection commands below applies to that standalone developer tool and
+does not imply library browser support.
+
+## Inspect the live login and budget controls
+
+Use the developer inspection script when EveryDollar changes its sign-in flow
+or page controls. It opens a visible browser and leaves sign-in to you, so enter
+your email and password directly in the browser. Continue through the sign-in
+screen and select **Go to Budget** if offered. Press Enter in the terminal to
+print and save the controls visible at each step; enter `q` to close the browser.
+
+Each capture is saved as a UTF-8 JSON file under `artifacts/inspect-site/`,
+relative to this repository, with a UTC timestamp and unique suffix in its name.
+The terminal prints the absolute file path. Captures do not overwrite earlier
+files, so you can reference separate email, password, recovery, and budget-page
+captures in an LLM conversation. This directory is created on the first capture
+and is Git-ignored. Commit only deliberately sanitized fixtures under
+`tests/fixtures/`, not these local diagnostic captures.
+Paths are built relative to the script's repository with `pathlib`, using native
+separators on macOS and Windows. Filenames omit colons and other Windows-reserved
+characters; the same command options work on both platforms.
+
+The primary commands use Selenium's browser and driver discovery. The inspector
+can choose either browser without relying on the library constructor. Run the
+appropriate single-line command from the repository root:
+
+macOS/Linux shell:
+
+```bash
+.venv/bin/python -m scripts.inspect_site --browser chromium
+```
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.inspect_site --browser chromium
+```
+
+For Firefox, use `--browser firefox` (also the default). The script does not
+install drivers itself or save browser configuration; Selenium may attempt its
+normal driver discovery/download when no installed driver is available.
+
+If the browser executable or driver is outside normal discovery locations,
+provide the native browser executable with `--browser-binary` and the directory
+containing the driver with `--driver-dir`. The driver directory must contain
+the matching executable (for example, `chromedriver` or `geckodriver` on
+macOS/Linux, and `chromedriver.exe` or `geckodriver.exe` on Windows). Quote
+paths that contain spaces. These optional arguments can be combined; each
+example is a single command line:
+
+macOS/Linux shell:
+
+```bash
+.venv/bin/python -m scripts.inspect_site --browser chromium --browser-binary "/path/to/Chrome executable" --driver-dir "/path/to/driver directory"
+```
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.inspect_site --browser chromium --browser-binary "C:\Program Files\Google\Chrome\Application\chrome.exe" --driver-dir "C:\Tools\ChromeDriver"
+```
+
+Output contains visible control attributes such as tag, role, test ID, and
+accessibility state. It omits input values, page HTML, scripts, storage, and
+URLs. UUID and URN payloads in IDs are redacted. By default it also omits button
+and link text because that can include private budget or transaction details.
+Use `--include-text` only when needed, and review the output before sharing it;
+visible text and accessibility labels may contain personal or financial data.
+The saved JSON contains the same data as the terminal output, including text
+when `--include-text` is enabled. Git ignore prevents accidental tracking; review
+captures before sharing them and remove local files when they are no longer needed.
+The inspector currently captures the main document; controls inside iframes or
+shadow roots require additional inspection. The same workflow can support login,
+transaction listing, and transaction-editing maintenance without performing any
+account actions automatically.
+
+## Packaging status
+
+This repository currently has no `pyproject.toml` or `setup.py`. Import
+`EveryDollarAPI` from `everydollar_api.py` while running from the checkout root.
+`pip install .`, editable installs, wheel builds, and a console command are not
+supported yet.
+
+Source packaging and the CLI are planned in
+[issue #11](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/issues/11).
+Add and validate installation/build commands when that packaging exists.
