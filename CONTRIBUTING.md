@@ -47,6 +47,12 @@ explicitly changes it. Add tests for new behavior and run the relevant tests
 described in the development guide. Do not run the live `test.py` example as
 automated validation: it creates real transactions.
 
+Use the repository's `.editorconfig` settings: UTF-8, LF endings, a final
+newline, four-space Python indentation, and two-space YAML/JSON indentation.
+The 120-character width follows the existing workspace convention; this is not
+a claim of full Google Python style enforcement. Preserve intentional Markdown
+hard line breaks and avoid unrelated reformatting.
+
 Inspect the changes before committing:
 
 ```bash
