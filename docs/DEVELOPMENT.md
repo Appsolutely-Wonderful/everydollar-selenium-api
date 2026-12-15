@@ -76,6 +76,9 @@ cancelled; pip downloads are cached by platform, Python version, and requirement
 Each job checks out the proposed revision with read-only repository permissions
 and no persisted credentials, installs the checked-in dependency pins from
 public PyPI, runs `python -m pip check`, and invokes the same guarded test runner.
+Each test job adds its outcome and test totals to the GitHub Actions summary,
+including when tests fail. Individual test results and failure details remain
+in the test-step log.
 No credentials, live-site checks, driver installation, or browser launch are
 part of unit CI. Future browser integration will start as four manually dispatched
 jobs: Windows/macOS × Firefox/Chromium, using local fixtures and the highest

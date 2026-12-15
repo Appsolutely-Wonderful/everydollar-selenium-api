@@ -28,5 +28,8 @@
   between unit tests, real-browser checks, and Dependabot activation.
 - [ ] T009 Validate configuration locally and observe Dependabot configuration
   acceptance and update activity after it reaches the default branch.
-- [ ] T010 Review the final diff, check links/whitespace, and recheck constitution
-  compliance before committing and preparing the upstream PR.
+- [X] T010 Review the final diff, check links/whitespace, and recheck constitution
+  compliance before committing. Upstream PR preparation and hosted validation
+  remain follow-up work.
+- [X] T011 Add per-job GitHub step summaries with test outcomes and totals,
+  preserving failing test exit codes and full diagnostic logs.

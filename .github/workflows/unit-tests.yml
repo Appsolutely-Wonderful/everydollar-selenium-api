@@ -1,4 +1,4 @@
-name: Unit tests
+name: '🧪 Unit Tests'
 
 on:
   pull_request:
@@ -53,4 +53,23 @@ jobs:
         run: python -m pip check
 
       - name: Run unit tests
-        run: python -W error -m scripts.run_unit_tests
+        id: tests
+        run: python -W error -m scripts.run_unit_tests 2>&1 | tee "$RUNNER_TEMP/unit-tests.log"
+
+      - name: Summarize test results
+        if: ${{ always() && steps.tests.outcome != 'skipped' }}
+        env:
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
+          TEST_OS: ${{ matrix.os }}
+          TEST_PYTHON: ${{ matrix.python-version }}
+        run: |
+          {
+            printf '### Unit tests (%s, Python %s)\n\n' "$TEST_OS" "$TEST_PYTHON"
+            printf 'Result: **%s**\n\n' "$TEST_OUTCOME"
+            if [[ -f "$RUNNER_TEMP/unit-tests.log" ]]; then
+              printf '```text\n'
+              tail -n 5 "$RUNNER_TEMP/unit-tests.log"
+              printf '\n```\n'
+            fi
+            printf '\nSee the Run unit tests log for individual test results and failure details.\n'
+          } >> "$GITHUB_STEP_SUMMARY"

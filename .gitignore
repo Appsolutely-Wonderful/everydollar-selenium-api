@@ -1,4 +1,5 @@
 creds.py
+.idea/
 __pycache__
 geckodriver.log
 .venv/

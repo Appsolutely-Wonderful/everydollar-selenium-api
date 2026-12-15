@@ -70,6 +70,10 @@ Keep actual validation evidence distinct from planned hosted checks.
 
 ## Local validation evidence
 
+- Per-job `GITHUB_STEP_SUMMARY` output includes platform, Python version, test
+  outcome, and the unittest result/count. Local workflow-command fixtures
+  verified passing, failing, and empty suites retain exit codes 0, 1, and 2
+  and each produces a summary. Full diagnostics remain in the test-step log.
 - `python -W error -m scripts.run_unit_tests`: 17 tests passed on macOS
   with CPython 3.14.5; passing, failing, empty, and import-error fixture paths
   are covered. Earlier local runs also passed all 17 tests on 3.12.12 and 3.13.9.
