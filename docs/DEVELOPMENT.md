@@ -145,6 +145,27 @@ The existing library constructor is Firefox-only. Browser selection shown in
 the inspection commands below applies to that standalone developer tool and
 does not imply library browser support.
 
+## Modern login behavior and validation
+
+`EveryDollarAPI.login(username, password)` follows the email/Continue and
+password/Sign In screens. It handles an optional post-login dialog and the
+observed Go to Budget recovery page by navigating directly to `/app/budget`,
+then waits for the transactions tab to be
+selected. An already-selected tab stays open; legacy panel readiness remains a
+fallback. The method does not open or submit a transaction form during login.
+Login clicks retry temporary canvas/advertisement interception within bounded
+waits, re-locating the control each time. Missing controls, persistent overlays,
+or incomplete navigation raise a step-specific `TimeoutError`.
+
+Login tests use sanitized fixtures and a staged fake driver, without account
+access. Local browser fixture checks are recorded in
+[spec 001's validation record](../specs/001-every-dollar-login/plan.md#validation-record).
+The current site's tab selection attributes and inherited optional-dialog/legacy
+selectors remain unverified assumptions. Automated live account testing is
+deferred; contributor credentials are not required or requested. Passkey, SSO,
+MFA, and CAPTCHA flows are outside this implementation. Transaction form
+selectors may need independent updates even when login succeeds.
+
 ## Inspect the live login and budget controls
 
 Use the developer inspection script when EveryDollar changes its sign-in flow

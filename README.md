@@ -37,9 +37,15 @@ before starting a real browser session. The inspection script can select
 Firefox or Chromium independently; that choice does not change this API.
 
 ### `EveryDollarAPI.login(username, password)`
-Uses the login selectors currently recorded in the library. The current website
-uses a newer email-first login flow, so this method is known to need an update.
-Login modernization is separate from this baseline branch.
+Signs in through the email-first Ramsey Account flow: enter the email and
+Continue, then enter the password and Sign In. If the application offers
+Go to Budget after sign-in, the library navigates directly to `/app/budget`. It waits
+for the transactions tab to be selected before reporting success and preserves
+an already-open panel. Legacy transaction-panel navigation remains a fallback.
+
+Missing or unusable controls raise `TimeoutError` identifying the incomplete
+step. Passkey, SSO, MFA, and CAPTCHA flows are not automated. Current transaction
+form selectors are separate from login compatibility and may require further updates.
 
 For manual website inspection when controls change, see the
 [development guide](docs/DEVELOPMENT.md).
