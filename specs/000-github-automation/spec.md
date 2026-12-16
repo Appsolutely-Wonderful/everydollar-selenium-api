@@ -22,7 +22,7 @@ suite runs without credentials, account access, or browser installation.
 2. **Given** a supported Python/platform combination, **When** tests pass locally,
    **Then** the same documented test command is used in automation.
 3. **Given** a deliberately failing test, **When** automation runs, **Then** the
-   corresponding check fails rather than reporting a successful empty suite.
+   corresponding check fails and preserves the unittest diagnostics.
 4. **Given** a contributor's fork, **When** its tests run, **Then** no repository
    secrets or write permissions are required.
 
@@ -53,8 +53,9 @@ dependency update produces a pull request whose test checks run normally.
   package sources; do not require a developer's corporate package-index settings.
 - **FR-004**: Test discovery must exclude the root live `test.py` example and must
   not log into EveryDollar or create transactions.
-- **FR-005**: Treat test failures, missing dependencies, and an unexpectedly empty
-  test suite as failures. Preserve actionable diagnostic output.
+- **FR-005**: Use standard unittest discovery, propagate test failures and import
+  errors, and preserve diagnostic output. Empty discovery uses unittest's
+  standard exit behavior rather than a custom guard.
 - **FR-006**: Pull-request validation must work for forks with minimal read-only
   repository permissions and without exposing secrets to contributed code.
 - **FR-007**: Configure Dependabot checks for Python requirements and GitHub Actions

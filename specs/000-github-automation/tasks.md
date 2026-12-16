@@ -9,13 +9,13 @@
 
 ## US1: Automated tests
 
-- [X] T002 Add a standard-library test runner that rejects an empty suite and
-  propagates failures in `scripts/run_unit_tests.py`.
-- [X] T003 Add subprocess cases for passing, failing, empty, and import-error test
-  discovery in `tests/test_run_unit_tests.py`.
+- [X] T002 Use standard unittest discovery directly, per owner review; remove
+  the custom runner and its wrapper-specific tests.
+- [X] T003 Check standard discovery success/failure behavior without maintaining
+  regression tests for a removed wrapper.
 - [X] T004 Add the three-job macOS/Windows Python boundary-version workflow with immutable action
   pins, public dependency installation, integrity checks, and read-only permissions.
-- [X] T005 Validate configuration and run the guarded suite and negative-path
+- [X] T005 Validate configuration and run unittest discovery and negative-path
   tests locally, recording exact outcomes in `plan.md`.
 - [ ] T006 Observe hosted runs for the current commit and all three combinations;
   record remaining failures or maintainer-approval requirements.

@@ -24,11 +24,9 @@ included in this feature.
 - Install the current `requirements.txt` pins from public PyPI with pip's
   isolated mode, then run `pip check`. Do not upgrade dependencies as part of CI
   setup or inherit a developer's private package-index configuration.
-- Invoke `python -W error -m scripts.run_unit_tests`. The small standard-library
-  runner discovers only `tests/`, rejects zero discovered cases, prints the
-  unittest result/count, and propagates failed tests or import errors.
-- Use subprocess tests in temporary directories to validate the runner's passing,
-  deliberately failing, empty, and discovery-import-error cases on native paths.
+- Invoke `python -W error -m unittest discover -s tests -p "test*.py" -v`.
+  Use standard unittest discovery directly, including its exit behavior, rather
+  than maintaining a custom runner and tests for that wrapper.
 - Add `.github/dependabot.yml` for pip and GitHub Actions at the repository root.
   Check weekly, limit version-update PRs to five per ecosystem, group minor/patch
   updates, and keep major updates separate. Do not configure auto-merge.
@@ -42,14 +40,12 @@ included in this feature.
 
 - `.github/workflows/unit-tests.yml`
 - `.github/dependabot.yml`
-- `scripts/run_unit_tests.py`
-- `tests/test_run_unit_tests.py`
 - `docs/DEVELOPMENT.md` and `README.md`
 - `specs/000-github-automation/{spec,plan,tasks}.md`
 
 ## Validation
 
-Run the guarded suite and `pip check` locally. Validate the workflow with
+Run standard unittest discovery and `pip check` locally. Validate the workflow with
 `actionlint`, parse configuration, and check dependency-update settings against
 GitHub's documented schema. Inspect the staged diff and check whitespace and
 local documentation links. Resolve action pins against their actual release refs.
@@ -64,11 +60,10 @@ the corresponding success criteria complete.
 ## Constitution Check
 
 Preserve public API behavior and existing pins; add no third-party test framework,
-runtime dependency, credential, browser requirement, or release machinery. Use
-native paths and subprocess argument lists for cross-platform runner tests.
+runtime dependency, credential, browser requirement, or release machinery.
 Keep actual validation evidence distinct from planned hosted checks.
 
-## Local validation evidence
+## Initial local validation evidence (before owner review)
 
 - Per-job `GITHUB_STEP_SUMMARY` output includes platform, Python version, test
   outcome, and the unittest result/count. Local workflow-command fixtures
@@ -86,3 +81,16 @@ Keep actual validation evidence distinct from planned hosted checks.
 Hosted Windows/macOS boundary-version results, a deliberately failing hosted
 check, and actual Dependabot activity remain pending. No browser integration
 or automated live EveryDollar validation was implemented.
+
+## Owner review: standard unittest discovery
+
+Removed the custom test runner and its four wrapper tests in response to
+[review thread 4939325645](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/pull/13#discussion_r4939325645).
+CI and local commands now invoke unittest discovery directly. Earlier counts
+and empty-suite checks above describe the superseded implementation; standard
+unittest exit behavior applies going forward.
+
+Review validation on macOS/CPython 3.14.5: standard discovery passed all 13
+remaining tests. Temporary failing/import-error fixtures returned exit 1; an
+empty suite returned unittest's exit 5 on this Python version. `actionlint` and
+`git diff --check` passed.

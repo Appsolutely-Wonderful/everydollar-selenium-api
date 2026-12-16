@@ -41,20 +41,21 @@ inspection command can select Firefox or Chromium.
 ### macOS/Linux shell
 
 ```bash
-.venv/bin/python -W error -m scripts.run_unit_tests
+.venv/bin/python -W error -m unittest discover -s tests -p "test*.py" -v
 ```
 
 ### Windows PowerShell
 
 ```powershell
-.\.venv\Scripts\python.exe -W error -m scripts.run_unit_tests
+.\.venv\Scripts\python.exe -W error -m unittest discover -s tests -p "test*.py" -v
 ```
 
 The tests mock browser interactions and require no installed browser, driver,
 network connection, or EveryDollar credentials after dependencies are installed.
-The runner discovers only `tests/test*.py`, reports the test count, and exits
-nonzero for failing tests, import errors, a missing tests directory, or zero
-discovered tests. Run it from this repository's root.
+Standard unittest discovery selects `tests/test*.py`, reports the test count,
+and exits nonzero for failed tests or import errors. Run it from this
+repository's root. Empty discovery follows the standard unittest exit behavior;
+there is no custom test runner or empty-suite guard.
 
 Baseline tests cover existing Firefox constructor calls in both display modes
 and expense/income transaction form interactions. Keep those tests passing when
@@ -75,7 +76,7 @@ cancelled; pip downloads are cached by platform, Python version, and requirement
 
 Each job checks out the proposed revision with read-only repository permissions
 and no persisted credentials, installs the checked-in dependency pins from
-public PyPI, runs `python -m pip check`, and invokes the same guarded test runner.
+public PyPI, runs `python -m pip check`, and invokes the same standard unittest discovery command.
 Each test job adds its outcome and test totals to the GitHub Actions summary,
 including when tests fail. Individual test results and failure details remain
 in the test-step log.

@@ -54,7 +54,7 @@ jobs:
 
       - name: Run unit tests
         id: tests
-        run: python -W error -m scripts.run_unit_tests 2>&1 | tee "$RUNNER_TEMP/unit-tests.log"
+        run: python -W error -m unittest discover -s tests -p "test*.py" -v 2>&1 | tee "$RUNNER_TEMP/unit-tests.log"
 
       - name: Summarize test results
         if: ${{ always() && steps.tests.outcome != 'skipped' }}
