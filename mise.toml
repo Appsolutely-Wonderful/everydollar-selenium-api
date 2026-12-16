@@ -1,0 +1,12 @@
+[tools]
+python = "{{ env.MISE_PYTHON_VERSION | default(value='3.15') }}"
+
+[env]
+_.python.venv = { path = ".venv", create = true }
+
+[settings]
+python.venv_stdlib = true
+
+[tasks.test]
+description = "Run credential-free unit tests"
+run = 'python -W error -m unittest discover -s tests -p "test*.py" -v'

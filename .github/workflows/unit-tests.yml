@@ -23,6 +23,8 @@ jobs:
     name: Unit tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    env:
+      MISE_PYTHON_VERSION: ${{ matrix.python-version }}
     strategy:
       fail-fast: false
       matrix:
@@ -39,22 +41,28 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Set up mise and Python
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: requirements.txt
+          cache_key: "{{default}}-python${{ matrix.python-version }}-${{ hashFiles('requirements.txt') }}"
+
+      - name: Cache pip downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/pip-cache
+          key: pip-${{ runner.os }}-${{ runner.arch }}-python${{ matrix.python-version }}-${{ hashFiles('requirements.txt') }}
 
       - name: Install dependencies
-        run: python -m pip --isolated install --index-url https://pypi.org/simple -r requirements.txt
+        env:
+          PIP_CACHE_DIR: ${{ runner.temp }}/pip-cache
+        run: mise exec -- python -m pip --isolated install --cache-dir "$PIP_CACHE_DIR" --index-url https://pypi.org/simple -r requirements.txt
 
       - name: Check dependencies
-        run: python -m pip check
+        run: mise exec -- python -m pip check
 
       - name: Run unit tests
         id: tests
-        run: python -W error -m unittest discover -s tests -p "test*.py" -v 2>&1 | tee "$RUNNER_TEMP/unit-tests.log"
+        run: mise run test 2>&1 | tee "$RUNNER_TEMP/unit-tests.log"
 
       - name: Summarize test results
         if: ${{ always() && steps.tests.outcome != 'skipped' }}
