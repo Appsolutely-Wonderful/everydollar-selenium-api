@@ -46,19 +46,20 @@ jobs:
         with:
           cache_key: "{{default}}-python${{ matrix.python-version }}-${{ hashFiles('requirements.txt') }}"
 
+      - name: Locate pip download cache
+        id: pip-cache
+        run: |
+          pip_cache_dir="$(mise exec -- python -m pip --isolated cache dir)"
+          printf 'path=%s\n' "$pip_cache_dir" >> "$GITHUB_OUTPUT"
+
       - name: Cache pip downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ runner.temp }}/pip-cache
+          path: ${{ steps.pip-cache.outputs.path }}
           key: pip-${{ runner.os }}-${{ runner.arch }}-python${{ matrix.python-version }}-${{ hashFiles('requirements.txt') }}
 
-      - name: Install dependencies
-        env:
-          PIP_CACHE_DIR: ${{ runner.temp }}/pip-cache
-        run: mise exec -- python -m pip --isolated install --cache-dir "$PIP_CACHE_DIR" --index-url https://pypi.org/simple -r requirements.txt
-
-      - name: Check dependencies
-        run: mise exec -- python -m pip check
+      - name: Set up project dependencies
+        run: mise run setup
 
       - name: Run unit tests
         id: tests

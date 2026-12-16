@@ -7,25 +7,27 @@ repository's root. For forking, branches, and pull requests, see
 ## Prepare a Python environment
 
 Install [mise](https://mise.jdx.dev/installing-mise.html), then run these
-commands from the repository root. `mise exec` and `mise run` select the
-project's Python and virtual environment without requiring shell activation.
-The setup commands below work in macOS/Linux shells and Windows PowerShell.
-Tool versions, environment selection, and the test task live in
+commands from the repository root. `mise run` selects the project's Python and
+virtual environment without requiring shell activation. These commands work in
+macOS/Linux shells and Windows PowerShell. Tool versions, environment
+selection, and project tasks live in
 [`mise.toml`](../mise.toml).
 
 ```bash
 mise trust
-mise install
-mise exec -- python -m pip --isolated install --index-url https://pypi.org/simple -r requirements.txt
-mise exec -- python -m pip check
+mise run setup
 ```
+
+`mise trust` approves this repository's mise configuration and is normally a
+one-time step for each checkout. `mise run setup` installs the pinned
+requirements from public PyPI with pip's isolated mode, then checks them with
+`pip check`. Use it locally and in CI before running tests. The setup task does
+not run the tests; run `mise run test` separately.
 
 The checked-in `mise.toml` selects Python 3.15 by default and configures the
 project-local `.venv`, which is ignored by Git. Setting `MISE_PYTHON_VERSION`
-selects the Python version used by both `mise exec` and `mise run` for that
-command. Pip's `--isolated` option avoids inheriting private index settings;
-dependencies are installed from public PyPI. Do not share an environment with
-another project.
+selects the Python version used by project tasks and `mise exec` for that
+command. Do not share an environment with another project.
 
 Check the interpreter selected for this project with:
 
@@ -34,7 +36,7 @@ mise exec -- python --version
 ```
 An existing `.venv` is preserved and may still use a different Python version.
 If it does not match the selected mise interpreter, move it aside or recreate
-it deliberately before installing dependencies. Mise does not upgrade or
+it deliberately before running `mise run setup`. Mise does not upgrade or
 rebuild an existing virtual environment automatically. Do not delete an
 existing environment without first checking whether it contains work you need.
 

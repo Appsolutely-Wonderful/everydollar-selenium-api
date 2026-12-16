@@ -7,6 +7,13 @@ _.python.venv = { path = ".venv", create = true }
 [settings]
 python.venv_stdlib = true
 
+[tasks.setup]
+description = "Install and check project dependencies"
+run = [
+  "python -m pip --isolated install --index-url https://pypi.org/simple -r requirements.txt",
+  "python -m pip check",
+]
+
 [tasks.test]
 description = "Run credential-free unit tests"
 run = 'python -W error -m unittest discover -s tests -p "test*.py" -v'

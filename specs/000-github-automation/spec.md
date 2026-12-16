@@ -67,8 +67,8 @@ dependency update produces a pull request whose test checks run normally.
   settings are a separate maintainer-controlled operation.
 - **FR-010**: Cache dependencies only with keys that account for the platform,
   Python version, and dependency declarations if caching is introduced.
-- **FR-011**: Provide one checked-in mise task for the documented local unittest
-  command, and use the same interpreter and test command in CI.
+- **FR-011**: Provide checked-in mise tasks for dependency setup and unittest
+  discovery, and use the same setup/test commands and interpreter selection in CI.
 
 ## Success Criteria
 
@@ -91,8 +91,8 @@ dependency update produces a pull request whose test checks run normally.
   version, and requirements content.
 - Use mise as the documented local tool and task runner. `mise run test` runs
   standard unittest discovery; mise manages Python 3.15 by default and the
-  project-local `.venv`. Install pinned dependencies from public PyPI using
-  pip isolated mode.
+  project-local `.venv`. `mise run setup` installs pinned dependencies from public
+  PyPI using pip isolated mode, then checks dependency consistency.
 - Future browser integration uses four jobs: Windows/macOS with Firefox/Chromium,
   all on the highest supported Python version (currently 3.15). Start with manual
   dispatch and local fixtures; implementation follows browser support.

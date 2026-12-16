@@ -36,3 +36,6 @@
   remain follow-up work.
 - [X] T011 Add per-job GitHub step summaries with test outcomes and totals,
   preserving failing test exit codes and full diagnostic logs.
+
+- [X] T013 Consolidate dependency installation and consistency checking into
+  `mise run setup`; use it in CI and documentation, with native pip caching.

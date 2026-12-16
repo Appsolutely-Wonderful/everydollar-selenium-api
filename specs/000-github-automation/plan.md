@@ -24,10 +24,11 @@ included in this feature.
 - Set `MISE_PYTHON_VERSION` at job level for each matrix entry. Cache mise's
   Python installation and pip downloads separately, keyed by OS, Python
   version, and requirements content.
-- Install the current `requirements.txt` pins from public PyPI with
-  `mise exec -- python -m pip --isolated install --index-url https://pypi.org/simple -r requirements.txt`,
-  then run `mise exec -- python -m pip check`. Do not upgrade dependencies as
-  part of CI setup or inherit a developer's private package-index configuration.
+- Invoke `mise run setup` locally and in CI to install current `requirements.txt`
+  pins from public PyPI with isolated pip, then run `pip check`. Do not upgrade
+  dependencies as part of setup or inherit private package-index configuration.
+  Resolve pip's native download-cache directory with the same isolated settings
+  so CI caches the path used by the shared setup task on each operating system.
 - Invoke `mise run test`, which runs
   `python -W error -m unittest discover -s tests -p "test*.py" -v`.
   Use standard unittest discovery directly, including its exit behavior, rather
@@ -51,7 +52,7 @@ included in this feature.
 
 ## Validation
 
-Run `mise run test` and `mise exec -- python -m pip check` locally. Validate the
+Run `mise run setup` and `mise run test` locally. Validate the
 workflow with `actionlint`, parse configuration, and check dependency-update
 settings against GitHub's documented schema. Inspect the staged diff and check
 whitespace and local documentation links. Resolve action pins against their
@@ -134,3 +135,12 @@ Fresh Python 3.15 installation could not be validated in the restricted local
 environment: artifact-attestation verification failed after a trust-root cache
 write was denied. Verification was not disabled. Native Windows and the complete
 hosted Python 3.11/3.15 matrix remain pending.
+
+## Shared setup task
+
+Added `mise run setup` to install pinned requirements with isolated public-PyPI
+configuration and then run `pip check`. CI invokes the same task; it discovers
+pip's native cache directory before restoring downloads. Local validation on
+macOS/CPython 3.14.5 passed setup and all 13 tests through mise. Task/workflow
+assertions, actionlint, Markdown links, and whitespace checks passed. The
+existing native Windows and hosted matrix validation gaps remain unchanged.
