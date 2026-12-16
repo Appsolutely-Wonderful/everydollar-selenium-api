@@ -4,12 +4,13 @@ Selenium based API for interacting with the EveryDollar budget app's website
 I made this because I needed to import transactions from a bank that wasn't
 supported by the app
 
-For environment setup, testing, browser checks, and packaging status,
+For mise-based environment setup, testing, browser checks, and packaging status,
 see the [development guide](docs/DEVELOPMENT.md).
 For forking, branches, and pull requests, see [Contributing](CONTRIBUTING.md).
 
 The [unit-test workflow](.github/workflows/unit-tests.yml) tests Python 3.11 and 3.15
-across three macOS/Windows combinations without live credentials. [Dependabot](.github/dependabot.yml)
+across three macOS/Windows combinations without live credentials. Locally, use
+`mise run test` to run the same standard unittest discovery command. [Dependabot](.github/dependabot.yml)
 checks Python and GitHub Actions updates weekly. See the development guide for
 local commands and the distinction between configured checks and verified runs.
 

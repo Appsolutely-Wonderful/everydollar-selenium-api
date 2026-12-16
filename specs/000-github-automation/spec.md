@@ -67,6 +67,8 @@ dependency update produces a pull request whose test checks run normally.
   settings are a separate maintainer-controlled operation.
 - **FR-010**: Cache dependencies only with keys that account for the platform,
   Python version, and dependency declarations if caching is introduced.
+- **FR-011**: Provide one checked-in mise task for the documented local unittest
+  command, and use the same interpreter and test command in CI.
 
 ## Success Criteria
 
@@ -84,8 +86,13 @@ dependency update produces a pull request whose test checks run normally.
 - Routine unit CI uses three jobs: Windows with CPython 3.15, and macOS with
   CPython 3.11 and 3.15. Intermediate Python versions are outside routine CI.
   This adds no runtime version check or packaging metadata.
-- Cancel superseded workflow runs and cache pip downloads with setup-python
-  keys that include platform, Python version, and requirements content.
+- Cancel superseded workflow runs. Cache the mise-managed Python installation
+  and pip downloads separately, with each cache key including platform, Python
+  version, and requirements content.
+- Use mise as the documented local tool and task runner. `mise run test` runs
+  standard unittest discovery; mise manages Python 3.15 by default and the
+  project-local `.venv`. Install pinned dependencies from public PyPI using
+  pip isolated mode.
 - Future browser integration uses four jobs: Windows/macOS with Firefox/Chromium,
   all on the highest supported Python version (currently 3.15). Start with manual
   dispatch and local fixtures; implementation follows browser support.

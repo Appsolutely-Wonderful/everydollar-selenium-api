@@ -26,6 +26,9 @@
   open version PRs per ecosystem, minor/patch groups, and separate major updates.
 - [X] T008 Document local test commands, matrix/check names, and the distinction
   between unit tests, real-browser checks, and Dependabot activation.
+- [X] T012 Adopt mise for Python version management and define `mise run test`
+  as the shared local and CI unittest command; document setup, interpreter
+  overrides, and existing virtual-environment handling.
 - [ ] T009 Validate configuration locally and observe Dependabot configuration
   acceptance and update activity after it reaches the default branch.
 - [X] T010 Review the final diff, check links/whitespace, and recheck constitution

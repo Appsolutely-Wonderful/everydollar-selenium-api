@@ -19,19 +19,24 @@ included in this feature.
 - Run on PRs targeting `main`, pushes to `main`, and manual dispatch. Use normal
   pull-request events, `contents: read`, no repository secrets, and checkout
   without persisted credentials. No live account or browser launch is required.
-- Resolve checkout/setup-python release tags to immutable commit SHAs and retain
-  version comments so Dependabot can maintain them. Use GitHub-hosted runners.
-- Install the current `requirements.txt` pins from public PyPI with pip's
-  isolated mode, then run `pip check`. Do not upgrade dependencies as part of CI
-  setup or inherit a developer's private package-index configuration.
-- Invoke `python -W error -m unittest discover -s tests -p "test*.py" -v`.
+- Resolve checkout and mise-action release tags to immutable commit SHAs and
+  retain version comments so Dependabot can maintain them. Use GitHub-hosted runners.
+- Set `MISE_PYTHON_VERSION` at job level for each matrix entry. Cache mise's
+  Python installation and pip downloads separately, keyed by OS, Python
+  version, and requirements content.
+- Install the current `requirements.txt` pins from public PyPI with
+  `mise exec -- python -m pip --isolated install --index-url https://pypi.org/simple -r requirements.txt`,
+  then run `mise exec -- python -m pip check`. Do not upgrade dependencies as
+  part of CI setup or inherit a developer's private package-index configuration.
+- Invoke `mise run test`, which runs
+  `python -W error -m unittest discover -s tests -p "test*.py" -v`.
   Use standard unittest discovery directly, including its exit behavior, rather
   than maintaining a custom runner and tests for that wrapper.
 - Add `.github/dependabot.yml` for pip and GitHub Actions at the repository root.
   Check weekly, limit version-update PRs to five per ecosystem, group minor/patch
   updates, and keep major updates separate. Do not configure auto-merge.
-- Enable setup-python pip caching keyed by platform, Python version, and
-  `requirements.txt` content. Dependencies are still installed and checked.
+- Configure the same mise tool version and task in local development and CI.
+  Dependencies are still installed and checked explicitly in each job.
 - Defer browser integration implementation until browser support lands. Plan four
   manual jobs: Windows/macOS × Firefox/Chromium on the highest supported Python,
   using local fixtures. Defer automated live-site tests; require no credentials.
@@ -40,15 +45,17 @@ included in this feature.
 
 - `.github/workflows/unit-tests.yml`
 - `.github/dependabot.yml`
+- `mise.toml`
 - `docs/DEVELOPMENT.md` and `README.md`
 - `specs/000-github-automation/{spec,plan,tasks}.md`
 
 ## Validation
 
-Run standard unittest discovery and `pip check` locally. Validate the workflow with
-`actionlint`, parse configuration, and check dependency-update settings against
-GitHub's documented schema. Inspect the staged diff and check whitespace and
-local documentation links. Resolve action pins against their actual release refs.
+Run `mise run test` and `mise exec -- python -m pip check` locally. Validate the
+workflow with `actionlint`, parse configuration, and check dependency-update
+settings against GitHub's documented schema. Inspect the staged diff and check
+whitespace and local documentation links. Resolve action pins against their
+actual release refs.
 
 Hosted validation must identify the exact commit and all three platform/version
 results. A local passing Python version is not proof that the whole matrix passes.
@@ -94,3 +101,36 @@ Review validation on macOS/CPython 3.14.5: standard discovery passed all 13
 remaining tests. Temporary failing/import-error fixtures returned exit 1; an
 empty suite returned unittest's exit 5 on this Python version. `actionlint` and
 `git diff --check` passed.
+
+## Owner review: mise tooling
+
+Adopt mise for Python version management and the shared local test task. The
+checked-in project configuration selects Python 3.15 by default, creates or
+uses `.venv`, and defines `mise run test` as the standard unittest command.
+Local and CI dependency installation uses isolated pip configuration and the
+public PyPI index. CI selects Python 3.11/3.15 with a job-level mise override,
+and keeps mise's Python-tool cache separate from pip's download cache. Exact
+local mise validation results are recorded after running the updated task;
+hosted matrix validation remains pending.
+
+Mise review validation on macOS/CPython 3.14.5 used mise 2026.12.10 downloaded
+to `/private/tmp` and checked against the published archive checksum. No global
+mise installation or configuration was changed.
+
+- `mise run test`: all 13 tests passed using the existing Python environment
+  registered in an isolated temporary mise data directory.
+- `mise exec -- python -m pip check`: no broken requirements.
+- A fresh temporary project automatically created and selected its `.venv`
+  through the standard-library venv configuration.
+- Matrix dry runs selected Python 3.11 and 3.15 independently. The version
+  expression in `mise.toml` ensures task installation follows the same override
+  as execution instead of also installing the default version.
+- Actual mise success/failure fixture runs preserved the workflow's pipeline
+  exit status and produced summaries containing test counts.
+- `actionlint`, configuration assertions, local documentation-link checks, and
+  `git diff --check` passed. Action pins were resolved from release commits.
+
+Fresh Python 3.15 installation could not be validated in the restricted local
+environment: artifact-attestation verification failed after a trust-root cache
+write was denied. Verification was not disabled. Native Windows and the complete
+hosted Python 3.11/3.15 matrix remain pending.

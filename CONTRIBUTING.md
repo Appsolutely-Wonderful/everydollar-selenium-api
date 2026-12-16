@@ -19,8 +19,8 @@ its existing remotes rather than repeating setup. Preserve unrelated changes.
 Use a Git credential helper or GitHub CLI authentication; keep credentials out
 of remote URLs and committed files.
 
-Follow the [development guide](docs/DEVELOPMENT.md) for environment setup, test
-commands, browser checks, and packaging status.
+Follow the [development guide](docs/DEVELOPMENT.md) to install mise, set up the
+Python environment, run `mise run test`, check browsers, and review packaging status.
 
 ## Specify the change
 

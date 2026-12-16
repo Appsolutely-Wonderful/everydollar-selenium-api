@@ -6,29 +6,44 @@ repository's root. For forking, branches, and pull requests, see
 
 ## Prepare a Python environment
 
-Install Python 3 with working SSL support, then create an isolated environment.
-Run the commands for your shell from the repository root. Activation is not
-required; invoke the virtual environment's Python directly.
-
-### macOS/Linux shell
+Install [mise](https://mise.jdx.dev/installing-mise.html), then run these
+commands from the repository root. `mise exec` and `mise run` select the
+project's Python and virtual environment without requiring shell activation.
+The setup commands below work in macOS/Linux shells and Windows PowerShell.
+Tool versions, environment selection, and the test task live in
+[`mise.toml`](../mise.toml).
 
 ```bash
-python3 -c 'import ssl; print(ssl.OPENSSL_VERSION)'
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m pip check
+mise trust
+mise install
+mise exec -- python -m pip --isolated install --index-url https://pypi.org/simple -r requirements.txt
+mise exec -- python -m pip check
 ```
 
-### Windows PowerShell
+The checked-in `mise.toml` selects Python 3.15 by default and configures the
+project-local `.venv`, which is ignored by Git. Setting `MISE_PYTHON_VERSION`
+selects the Python version used by both `mise exec` and `mise run` for that
+command. Pip's `--isolated` option avoids inheriting private index settings;
+dependencies are installed from public PyPI. Do not share an environment with
+another project.
 
-```powershell
-py -3 -c "import ssl; print(ssl.OPENSSL_VERSION)"
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pip check
+Check the interpreter selected for this project with:
+
+```bash
+mise exec -- python --version
 ```
+An existing `.venv` is preserved and may still use a different Python version.
+If it does not match the selected mise interpreter, move it aside or recreate
+it deliberately before installing dependencies. Mise does not upgrade or
+rebuild an existing virtual environment automatically. Do not delete an
+existing environment without first checking whether it contains work you need.
 
-The repository ignores `.venv/`; do not share an environment with another project.
+To select another configured Python version for one command, use
+`MISE_PYTHON_VERSION=3.11 mise run test` in macOS/Linux shells. In PowerShell,
+use `$env:MISE_PYTHON_VERSION = "3.11"; mise run test`, then clear the override
+with `Remove-Item Env:MISE_PYTHON_VERSION`. Changing this override does not
+recreate an existing `.venv`; check its interpreter before relying on the
+selected version.
 
 Use the checked-in dependency pins when establishing a baseline. The current
 dependency set uses Selenium 4.7.2. Treat local validation evidence as distinct
@@ -38,20 +53,13 @@ inspection command can select Firefox or Chromium.
 
 ## Run automated tests
 
-### macOS/Linux shell
-
 ```bash
-.venv/bin/python -W error -m unittest discover -s tests -p "test*.py" -v
-```
-
-### Windows PowerShell
-
-```powershell
-.\.venv\Scripts\python.exe -W error -m unittest discover -s tests -p "test*.py" -v
+mise run test
 ```
 
 The tests mock browser interactions and require no installed browser, driver,
 network connection, or EveryDollar credentials after dependencies are installed.
+The task runs `python -W error -m unittest discover -s tests -p "test*.py" -v`.
 Standard unittest discovery selects `tests/test*.py`, reports the test count,
 and exits nonzero for failed tests or import errors. Run it from this
 repository's root. Empty discovery follows the standard unittest exit behavior;
@@ -76,7 +84,8 @@ cancelled; pip downloads are cached by platform, Python version, and requirement
 
 Each job checks out the proposed revision with read-only repository permissions
 and no persisted credentials, installs the checked-in dependency pins from
-public PyPI, runs `python -m pip check`, and invokes the same standard unittest discovery command.
+public PyPI, runs `python -m pip check`, and invokes the same standard unittest
+discovery command as `mise run test`.
 Each test job adds its outcome and test totals to the GitHub Actions summary,
 including when tests fail. Individual test results and failure details remain
 in the test-step log.
@@ -160,13 +169,13 @@ appropriate single-line command from the repository root:
 macOS/Linux shell:
 
 ```bash
-.venv/bin/python -m scripts.inspect_site --browser chromium
+mise exec -- python -m scripts.inspect_site --browser chromium
 ```
 
 Windows PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -m scripts.inspect_site --browser chromium
+mise exec -- python -m scripts.inspect_site --browser chromium
 ```
 
 For Firefox, use `--browser firefox` (also the default). The script does not
@@ -184,13 +193,13 @@ example is a single command line:
 macOS/Linux shell:
 
 ```bash
-.venv/bin/python -m scripts.inspect_site --browser chromium --browser-binary "/path/to/Chrome executable" --driver-dir "/path/to/driver directory"
+mise exec -- python -m scripts.inspect_site --browser chromium --browser-binary "/path/to/Chrome executable" --driver-dir "/path/to/driver directory"
 ```
 
 Windows PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -m scripts.inspect_site --browser chromium --browser-binary "C:\Program Files\Google\Chrome\Application\chrome.exe" --driver-dir "C:\Tools\ChromeDriver"
+mise exec -- python -m scripts.inspect_site --browser chromium --browser-binary "C:\Program Files\Google\Chrome\Application\chrome.exe" --driver-dir "C:\Tools\ChromeDriver"
 ```
 
 Output contains visible control attributes such as tag, role, test ID, and
