@@ -44,14 +44,24 @@ class EveryDollarAPI:
     SELECTOR_TYPE_INCOME = "//label[.='Income']"
     TRANSACTION_SUBMIT_BTN_ID = "TransactionModal_submit"
     timeout = 30 # seconds
-    def __init__(self, headless):
+    def __init__(self, headless, *, browser="firefox", browser_binary=None):
         """
         Initializes the selenium driver
         """
-        opts = Options()
+        self.driver = None
+        if browser == "firefox":
+            opts = Options()
+            driver_class = webdriver.Firefox
+        elif browser == "chromium":
+            opts = webdriver.ChromeOptions()
+            driver_class = webdriver.Chrome
+        else:
+            raise ValueError("browser must be 'firefox' or 'chromium'")
         if headless:
             opts.add_argument("--headless")
-        self.driver = webdriver.Firefox(options=opts)
+        if browser_binary is not None:
+            opts.binary_location = browser_binary
+        self.driver = driver_class(options=opts)
 
     def close(self):
         """
@@ -74,7 +84,8 @@ class EveryDollarAPI:
         """
         Close selenium driver when object is destroyed
         """
-        self.driver.close()
+        if self.driver is not None:
+            self.driver.close()
 
     def _wait_for_login(self, condition, step, timeout=None):
         if timeout is not None and timeout <= 0:

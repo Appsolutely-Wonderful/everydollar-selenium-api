@@ -18,8 +18,9 @@ local commands and the distinction between configured checks and verified runs.
 # Usage
 All functions are encapsulated by the EveryDollarAPI class
 
-### `EveryDollarAPI(headless)`
-Starts a Selenium session in Firefox. The `headless` argument is required.
+### `EveryDollarAPI(headless, *, browser="firefox", browser_binary=None)`
+Starts Firefox by default, or Chrome/Chromium with `browser="chromium"`.
+The `headless` argument is required; browser options are keyword-only.
 
 ```python
 from everydollar_api import EveryDollarAPI
@@ -27,14 +28,21 @@ from everydollar_api import EveryDollarAPI
 api = EveryDollarAPI(headless=True)
 ```
 
-The library currently uses Selenium's Firefox WebDriver. Install Firefox and
-geckodriver and ensure Selenium can discover them. Environment setup and
-standalone live-site inspection commands for macOS/Linux and Windows are in the
-[development guide](docs/DEVELOPMENT.md).
+Or select Chrome/Chromium:
+
+```python
+api = EveryDollarAPI(headless=True, browser="chromium")
+```
+
+Install the selected browser and its compatible driver: Firefox/geckodriver or
+Chrome/Chromium/chromedriver. Selenium must be able to discover the driver,
+usually through `PATH`. Optional `browser_binary` selects a nonstandard browser
+executable; it is not the driver path. Unsupported browser names raise `ValueError`.
+Both browsers support headed and headless sessions.
 
 See [browser prerequisites and checks](docs/DEVELOPMENT.md#check-real-browser-startup-separately)
-before starting a real browser session. The inspection script can select
-Firefox or Chromium independently; that choice does not change this API.
+for portable setup and validation guidance. Browser selection does not change
+the login flow or transaction behavior.
 
 ### `EveryDollarAPI.login(username, password)`
 Signs in through the email-first Ramsey Account flow: enter the email and

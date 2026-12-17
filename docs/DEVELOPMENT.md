@@ -117,9 +117,10 @@ establish that the hosted matrix or scheduled dependency updates have run.
 
 ## Check real browser startup separately
 
-The baseline `EveryDollarAPI` requires Firefox and geckodriver. The standalone
-inspection command supports Firefox and Chromium; install the selected browser
-and provide its compatible driver.
+`EveryDollarAPI(headless, *, browser="firefox", browser_binary=None)` supports
+Firefox/geckodriver (the default) and Chrome/Chromium/chromedriver. The standalone
+inspection command supports the same browser choices. Install the selected
+browser and provide its compatible driver.
 
 The project pins Selenium 4.7.2. If Selenium cannot find or manage a compatible
 driver for the installed browser, install the matching driver yourself and make
@@ -127,13 +128,14 @@ it available on `PATH`. Confirm the browser and driver versions before testing;
 browser auto-updates can make an existing driver incompatible. A supplied
 `browser_binary` selects the browser executable and does not set the driver path.
 
-For a baseline library browser smoke check:
+For a library browser smoke check:
 
 1. Record the operating system, Python, Selenium, browser, and driver versions.
-2. Construct `EveryDollarAPI(headless=True)` and load a harmless local or
+2. Construct `EveryDollarAPI(headless=True, browser="chromium")` (or
+   `browser="firefox"`) and load a harmless local or
    `data:` page, checking that the expected content loads.
 3. Repeat with `headless=False` where a display is available.
-4. Verify that Firefox and geckodriver are discoverable on the current machine.
+4. Verify that the selected browser and its driver are discoverable.
 5. Ensure the WebDriver session is terminated, including when the check fails.
 6. Record results separately from mocked tests and identify unavailable combinations.
 
@@ -141,9 +143,11 @@ No account login or transaction creation is needed. The existing cleanup code
 calls `driver.close()`, which closes a window rather than guaranteeing complete
 session termination; smoke-check teardown must account for that limitation.
 
-The existing library constructor is Firefox-only. Browser selection shown in
-the inspection commands below applies to that standalone developer tool and
-does not imply library browser support.
+Existing positional and keyword `headless` calls continue to select Firefox.
+`browser_binary` accepts the native executable path on macOS or Windows; no
+operating-system-specific path is embedded in the library. Unknown browser
+names fail before a driver starts. Login and transaction methods are unchanged
+by browser selection.
 
 ## Modern login behavior and validation
 
