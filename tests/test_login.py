@@ -1,5 +1,6 @@
 import contextlib
 import io
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -11,9 +12,9 @@ from selenium.common.exceptions import (
 )
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
-from selenium.webdriver.support.wait import WebDriverWait
 
 from everydollar_api import EveryDollarAPI
+from wait_helpers import DEFAULT_TIMEOUT_MS, WaitUntil
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -246,22 +247,22 @@ class StagedLoginDriver:
 
 
 class ModernLoginTests(unittest.TestCase):
-    def make_api(self, driver, *, timeout=0.005):
+    def setUp(self):
+        self.enterContext(patch(
+            "everydollar_api.WebDriverWait",
+            lambda driver, timeout, **kwargs: WaitUntil(
+                driver, timeout_ms=timeout * 1000, **kwargs
+            ),
+        ))
+
+    def make_api(self, driver, *, timeout_ms=DEFAULT_TIMEOUT_MS):
         api = EveryDollarAPI.__new__(EveryDollarAPI)
         api.driver = driver
-        api.timeout = timeout
+        api.timeout = timeout_ms / 1000
         return api
 
-    @staticmethod
-    def fast_wait():
-        class FastWait(WebDriverWait):
-            def __init__(self, driver, timeout, **kwargs):
-                super().__init__(driver, timeout, poll_frequency=0.001, **kwargs)
-        return FastWait
-
     def run_login(self, driver, username="user", password="secret"):
-        with patch("everydollar_api.WebDriverWait", self.fast_wait()):
-            return self.make_api(driver).login(username, password)
+        return self.make_api(driver).login(username, password)
 
     def test_login_submits_email_then_password_and_waits_for_transaction_panel(self):
         driver = StagedLoginDriver(hidden_password_decoy=True, delayed_password_polls=2)
@@ -270,9 +271,7 @@ class ModernLoginTests(unittest.TestCase):
         password = "fixture-secret-password"
         output = io.StringIO()
 
-        with contextlib.redirect_stdout(output), patch(
-            "everydollar_api.WebDriverWait", self.fast_wait()
-        ):
+        with contextlib.redirect_stdout(output):
             api.login(username, password)
 
         self.assertEqual(driver.stage, "budget")
@@ -358,6 +357,20 @@ class ModernLoginTests(unittest.TestCase):
 
         self.assertIn(("send_keys", "username", "user"), driver.events)
         self.assertIn(("send_keys", "password", "secret"), driver.events)
+
+    def test_login_tolerates_slow_poll_scheduling(self):
+        driver = StagedLoginDriver(
+            delayed_password_polls=2, intercept_once=("email-continue",)
+        )
+        sleep = time.sleep
+        with patch(
+            "selenium.webdriver.support.wait.time.sleep",
+            side_effect=lambda interval: sleep(max(interval, 0.02)),
+        ):
+            self.run_login(driver)
+
+        self.assertEqual(driver.stage, "budget")
+        self.assertEqual(driver.click_attempts["email-continue"], 2)
 
     def test_login_times_out_if_optional_dialog_does_not_close(self):
         driver = StagedLoginDriver(modal=True, modal_closes=False)

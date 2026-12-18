@@ -67,6 +67,13 @@ and exits nonzero for failed tests or import errors. Run it from this
 repository's root. Empty discovery follows the standard unittest exit behavior;
 there is no custom test runner or empty-suite guard.
 
+For tests that wait for controls or rendering, use the shared
+`tests/wait_helpers.py` helper: `WaitUntil(driver).until(condition)`.
+Its `timeout_ms` parameter defaults to 1000 milliseconds, polling every
+10 milliseconds and returning as soon as the condition succeeds. Override the
+maximum when needed; avoid deadlines shorter than normal CI scheduling delays.
+Login tests use it for every Selenium wait; immediate mock assertions need no wait.
+
 Baseline tests cover existing Firefox constructor calls in both display modes
 and expense/income transaction form interactions. Keep those tests passing when
 adding browser support; add tests for new behavior before implementing it.

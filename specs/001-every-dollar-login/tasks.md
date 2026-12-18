@@ -24,3 +24,5 @@ Automated live account validation is deferred; contributors provide no credentia
 
 - [X] Record the user's optional 2026-12-16 macOS/Chrome 159.0.8154.108 live
   check: successful login and confirmed navigation straight to the budget screen.
+- [X] Replace scheduler-sensitive test waits with shared configurable millisecond
+  waits; cover slow scheduling, early return, retries, and timeout behavior.

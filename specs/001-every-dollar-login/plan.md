@@ -132,3 +132,23 @@ Spec [002-chromium-webdriver](../002-chromium-webdriver/spec.md) adds public
 browser selection in a separate commit in the same PR. The earlier successful
 Chrome live run used an injected driver; a repeat through the public constructor
 is pending and will be recorded in spec 002. Login remains browser-independent.
+
+## CI wait timing correction: 2026-12-18
+
+PR #14's macOS jobs exposed scheduler-sensitive test deadlines: staged login
+tests allowed only 5 milliseconds with 1-millisecond polling. These failures
+also occurred before the rebase onto upstream main.
+
+All login-test waits now use `tests/wait_helpers.py` and Selenium's real
+`WebDriverWait.until`. The shared `WaitUntil` maximum is configurable through
+`timeout_ms`, defaulting to 1000 milliseconds, with 10-millisecond polling.
+Successful conditions return immediately. Production login retains its existing
+30-second maximum and error handling. Other test modules use immediate mocks
+and need no rendering waits.
+
+The full suite passed all 41 tests using
+`.venv/bin/python -W error -m unittest discover -s tests -p 'test*.py' -v`
+on macOS/Python 3.14.5. Coverage includes delayed controls with simulated
+20-millisecond sleep scheduling, intercepted clicks, default/custom millisecond
+deadlines, immediate success, ignored transient exceptions, and timeouts.
+This is local mocked-test evidence; hosted CI and live login were not rerun.
