@@ -1,6 +1,6 @@
 # Implementation Plan: Read transactions
 
-**Status**: Implemented locally; focused/full tests and local Chrome checks passed.
+**Status**: Implemented and pushed; draft PR #19 updated. Validation scope is recorded in spec.md.
 **Contract**: [spec.md](spec.md), settled 2026-12-18.
 
 ## Delivery and file scope
