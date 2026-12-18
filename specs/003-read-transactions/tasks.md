@@ -28,5 +28,17 @@
 - [X] Validate large synthetic months without live load/capacity claims.
 - [X] Run focused and full mise tests plus practical local-browser checks.
 - [X] Update usage/model docs and actual evidence; inspect final diff and links.
-- [ ] Commit/push the implementation and update existing draft PR #19;
+- [X] Commit/push the implementation and update existing draft PR #19;
       synchronize stack tables and leave issue #10 open for its update scope.
+
+## Delivery evidence (2026-12-18)
+
+- Implementation commit `e9c7cb0` is pushed to `003-read-transactions`.
+- Shared skill commit `8c40b75` is pushed to `001-every-dollar-login` and
+  inherited by spec 003; the transaction implementation is not in PR #14.
+- PR #19 is open as a draft with implementation, validation, and limits documented.
+- Stack tables on PRs #13, #14, and #19 are synchronized; #13 is merged,
+  while #14 must merge before #19.
+- Issue #10 remains open for transaction updates. No PR was merged by this work.
+- Local `000-github-automation` was deleted after verifying its commits are
+  contained in the login branch; the remote branch was preserved.

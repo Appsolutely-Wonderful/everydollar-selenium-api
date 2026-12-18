@@ -3,7 +3,7 @@
 **Feature branch**: `003-read-transactions`
 **Created**: 2026-12-17
 **Contract settled**: 2026-12-18
-**Status**: Implemented locally; synthetic and local Chrome validation complete.
+**Status**: Implemented and pushed; draft PR #19 updated. Validation scope is recorded below.
 **Issue**: [Read and update existing transactions #10](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/issues/10) (read portion only)
 **Prerequisite**: [PR #14](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/pull/14), containing specs 001 and 002, and inherited [PR #13](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/pull/13).
 
