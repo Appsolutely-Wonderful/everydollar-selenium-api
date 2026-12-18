@@ -11,22 +11,22 @@
 - [X] Establish separate Pending endpoint/schema and account-name joins.
 - [X] Set exact signature/defaults, month/YTD/history validation and title filters.
 - [X] Set read dataclass fields/types, signed Decimal, nulls and Pending UTC dates.
-- [X] Require one sequential detail GET per matching unique posted ID.
+- [X] Define opt-in sequential detail GETs and independent account-name enrichment.
 - [X] Define deterministic ordering, identity, errors/timeouts and no partial return.
 - [X] Honor upstream HTTP caching; define optional non-reused response captures.
 - [X] Define synthetic fixtures, local-browser checks, and scope boundaries.
 
-## Implementation pending
+## Implementation
 
-- [ ] Implement read dataclasses, pure ranges/argument validation and filters.
-- [ ] Implement bounded same-origin GET transport and safe response validation.
-- [ ] Implement sequential monthly lists and full matching posted details.
-- [ ] Implement Pending once per call, UTC dates and source-scoped identities.
-- [ ] Implement one accounts lookup and deterministic final ordering.
-- [ ] Implement optional atomic monthly captures with successful-run marker.
-- [ ] Add synthetic fixtures/tests for happy paths, lifecycle and failures.
-- [ ] Validate large synthetic months without live load/capacity claims.
-- [ ] Run focused and full mise tests plus practical local-browser checks.
-- [ ] Update usage/model docs and actual evidence; inspect final diff and links.
-- [ ] Commit/open a separate PR; synchronize stack tables and leave issue #10
-      open for its remaining update scope.
+- [X] Implement read dataclasses, pure ranges/argument validation and filters.
+- [X] Implement bounded same-origin GET transport and safe response validation.
+- [X] Implement monthly lists with optional include_details=False enrichment.
+- [X] Implement Pending once per call, UTC dates and source-scoped identities.
+- [X] Implement optional include_accounts=False lookup and deterministic ordering.
+- [X] Implement optional atomic monthly captures with successful-run marker.
+- [X] Add synthetic fixtures/tests for happy paths, lifecycle and failures.
+- [X] Validate large synthetic months without live load/capacity claims.
+- [X] Run focused and full mise tests plus practical local-browser checks.
+- [X] Update usage/model docs and actual evidence; inspect final diff and links.
+- [ ] Commit/push the implementation and update existing draft PR #19;
+      synchronize stack tables and leave issue #10 open for its update scope.
