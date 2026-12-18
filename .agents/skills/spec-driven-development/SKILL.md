@@ -206,13 +206,8 @@ Create logical commits with a coherent purpose. PR descriptions should
 explain the final problem, behavior, scope, and validation to a maintainer
 unfamiliar with the conversation.
 
-For stacked PRs:
-
-- Identify prerequisites and inherited changes.
-- Keep stack tables synchronized across affected PRs.
-- Mark merged entries accurately.
-- State review and merge order.
-- Provide a focused comparison when the base diff includes prerequisites.
+For stacked PRs, follow [GitHub PR Soft Stack](../github-pr-soft-stack/SKILL.md)
+for title numbering, synchronized tables, dependencies, and focused comparisons.
 
 Reference an issue without closing it when the PR completes only part of
 its scope. Distinguish planning-only drafts from implemented changes.
