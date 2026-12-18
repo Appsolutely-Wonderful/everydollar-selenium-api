@@ -17,7 +17,9 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.firefox.options import Options
 from selenium.common.exceptions import ElementClickInterceptedException, StaleElementReferenceException
 from time import monotonic
-from datetime import datetime
+from datetime import date, datetime
+
+from _transactions import Transaction, TransactionAllocation, read_transactions as _read_transactions
 
 class EveryDollarAPI:
     """
@@ -190,6 +192,19 @@ class EveryDollarAPI:
                 )
             break
         print("Successfully logged in")
+
+    def get_transactions(self, *, months: int | None = None, ytd: bool = False,
+                         month: date | None = None, status: str = "new",
+                         title_contains: str | None = None,
+                         save_responses: bool = False,
+                         include_details: bool = False,
+                         include_accounts: bool = False) -> list[Transaction]:
+        """Read transactions through the authenticated browser; see spec 003."""
+        return _read_transactions(
+            self.driver, self.timeout, months=months, ytd=ytd, month=month,
+            status=status, title_contains=title_contains, save_responses=save_responses,
+            include_details=include_details, include_accounts=include_accounts,
+        )
 
     def _open_transaction_menu(self):
         self._wait_for_load(By.XPATH, self.ADD_TRANSACTION_BTN_XPATH)
