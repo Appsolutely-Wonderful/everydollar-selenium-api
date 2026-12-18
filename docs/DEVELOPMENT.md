@@ -1,0 +1,230 @@
+# Development
+
+These instructions assume an existing checkout. Run commands from this
+repository's root. For forking, branches, and pull requests, see
+[CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Prepare a Python environment
+
+Install [mise](https://mise.jdx.dev/installing-mise.html), then run these
+commands from the repository root. `mise run` selects the project's Python and
+virtual environment without requiring shell activation. These commands work in
+macOS/Linux shells and Windows PowerShell. Tool versions, environment
+selection, and project tasks live in
+[`mise.toml`](../mise.toml).
+
+```bash
+mise trust
+mise run setup
+```
+
+`mise trust` approves this repository's mise configuration and is normally a
+one-time step for each checkout. `mise run setup` installs the pinned
+requirements from public PyPI with pip's isolated mode, then checks them with
+`pip check`. Use it locally and in CI before running tests. The setup task does
+not run the tests; run `mise run test` separately.
+
+The checked-in `mise.toml` selects Python 3.15 by default and configures the
+project-local `.venv`, which is ignored by Git. Setting `MISE_PYTHON_VERSION`
+selects the Python version used by project tasks and `mise exec` for that
+command. Do not share an environment with another project.
+
+Check the interpreter selected for this project with:
+
+```bash
+mise exec -- python --version
+```
+An existing `.venv` is preserved and may still use a different Python version.
+If it does not match the selected mise interpreter, move it aside or recreate
+it deliberately before running `mise run setup`. Mise does not upgrade or
+rebuild an existing virtual environment automatically. Do not delete an
+existing environment without first checking whether it contains work you need.
+
+To select another configured Python version for one command, use
+`MISE_PYTHON_VERSION=3.11 mise run test` in macOS/Linux shells. In PowerShell,
+use `$env:MISE_PYTHON_VERSION = "3.11"; mise run test`, then clear the override
+with `Remove-Item Env:MISE_PYTHON_VERSION`. Changing this override does not
+recreate an existing `.venv`; check its interpreter before relying on the
+selected version.
+
+Use the checked-in dependency pins when establishing a baseline. The current
+dependency set uses Selenium 4.7.2. Treat local validation evidence as distinct
+from a declaration of a supported Python version range or current-browser
+compatibility. The baseline library currently starts Firefox only; the standalone
+inspection command can select Firefox or Chromium.
+
+## Run automated tests
+
+```bash
+mise run test
+```
+
+The tests mock browser interactions and require no installed browser, driver,
+network connection, or EveryDollar credentials after dependencies are installed.
+The task runs `python -W error -m unittest discover -s tests -p "test*.py" -v`.
+Standard unittest discovery selects `tests/test*.py`, reports the test count,
+and exits nonzero for failed tests or import errors. Run it from this
+repository's root. Empty discovery follows the standard unittest exit behavior;
+there is no custom test runner or empty-suite guard.
+
+Baseline tests cover existing Firefox constructor calls in both display modes
+and expense/income transaction form interactions. Keep those tests passing when
+adding browser support; add tests for new behavior before implementing it.
+
+The root `test.py` is a manual example, not an automated test. It imports local
+credentials, logs into EveryDollar, and creates two real transactions. Do not
+run it to check whether the automated suite passes.
+
+## GitHub validation and dependency updates
+
+The [unit-test workflow](../.github/workflows/unit-tests.yml) runs for pull
+requests targeting `main`, pushes to `main`, and manual dispatch. It covers
+three combinations: Windows with CPython 3.15, and macOS with CPython 3.11
+and 3.15. Intermediate Python versions are outside routine CI. The project has
+no packaging metadata declaring a minimum Python version. Superseded runs are
+cancelled; pip downloads are cached by platform, Python version, and requirements.
+
+Each job checks out the proposed revision with read-only repository permissions
+and no persisted credentials, installs the checked-in dependency pins from
+public PyPI, runs `python -m pip check`, and invokes the same standard unittest
+discovery command as `mise run test`.
+Each test job adds its outcome and test totals to the GitHub Actions summary,
+including when tests fail. Individual test results and failure details remain
+in the test-step log.
+No credentials, live-site checks, driver installation, or browser launch are
+part of unit CI. Future browser integration will start as four manually dispatched
+jobs: Windows/macOS × Firefox/Chromium, using local fixtures and the highest
+supported Python version (currently 3.15). Implementation follows browser support.
+Automated live EveryDollar validation is deferred; no contributor credentials
+are required or requested.
+
+Job/check names are configured as `Unit tests (<runner>, Python <version>)`,
+for example `Unit tests (windows-latest, Python 3.15)`. Maintainers can require
+the three matrix checks after observing their actual run results. Repository
+branch-protection settings are not changed by the workflow. Fork contributions
+may need a maintainer to approve the first workflow run.
+
+The [Dependabot configuration](../.github/dependabot.yml) checks Python
+requirements and GitHub Actions every Monday at 09:00 UTC. Each ecosystem is
+limited to five open version-update PRs. Minor/patch changes are grouped within
+their ecosystem; major updates stay separate. Update PRs run the usual tests
+and are not automatically merged. GitHub security-update limits and behavior
+are separate from the configured version-update PR limits.
+
+Dependabot configuration must reach the default branch before its update
+activity can be verified. Local test results and configuration linting do not
+establish that the hosted matrix or scheduled dependency updates have run.
+
+## Check real browser startup separately
+
+The baseline `EveryDollarAPI` requires Firefox and geckodriver. The standalone
+inspection command supports Firefox and Chromium; install the selected browser
+and provide its compatible driver.
+
+The project pins Selenium 4.7.2. If Selenium cannot find or manage a compatible
+driver for the installed browser, install the matching driver yourself and make
+it available on `PATH`. Confirm the browser and driver versions before testing;
+browser auto-updates can make an existing driver incompatible. A supplied
+`browser_binary` selects the browser executable and does not set the driver path.
+
+For a baseline library browser smoke check:
+
+1. Record the operating system, Python, Selenium, browser, and driver versions.
+2. Construct `EveryDollarAPI(headless=True)` and load a harmless local or
+   `data:` page, checking that the expected content loads.
+3. Repeat with `headless=False` where a display is available.
+4. Verify that Firefox and geckodriver are discoverable on the current machine.
+5. Ensure the WebDriver session is terminated, including when the check fails.
+6. Record results separately from mocked tests and identify unavailable combinations.
+
+No account login or transaction creation is needed. The existing cleanup code
+calls `driver.close()`, which closes a window rather than guaranteeing complete
+session termination; smoke-check teardown must account for that limitation.
+
+The existing library constructor is Firefox-only. Browser selection shown in
+the inspection commands below applies to that standalone developer tool and
+does not imply library browser support.
+
+## Inspect the live login and budget controls
+
+Use the developer inspection script when EveryDollar changes its sign-in flow
+or page controls. It opens a visible browser and leaves sign-in to you, so enter
+your email and password directly in the browser. Continue through the sign-in
+screen and select **Go to Budget** if offered. Press Enter in the terminal to
+print and save the controls visible at each step; enter `q` to close the browser.
+
+Each capture is saved as a UTF-8 JSON file under `artifacts/inspect-site/`,
+relative to this repository, with a UTC timestamp and unique suffix in its name.
+The terminal prints the absolute file path. Captures do not overwrite earlier
+files, so you can reference separate email, password, recovery, and budget-page
+captures in an LLM conversation. This directory is created on the first capture
+and is Git-ignored. Commit only deliberately sanitized fixtures under
+`tests/fixtures/`, not these local diagnostic captures.
+Paths are built relative to the script's repository with `pathlib`, using native
+separators on macOS and Windows. Filenames omit colons and other Windows-reserved
+characters; the same command options work on both platforms.
+
+The primary commands use Selenium's browser and driver discovery. The inspector
+can choose either browser without relying on the library constructor. Run the
+appropriate single-line command from the repository root:
+
+macOS/Linux shell:
+
+```bash
+mise exec -- python -m scripts.inspect_site --browser chromium
+```
+
+Windows PowerShell:
+
+```powershell
+mise exec -- python -m scripts.inspect_site --browser chromium
+```
+
+For Firefox, use `--browser firefox` (also the default). The script does not
+install drivers itself or save browser configuration; Selenium may attempt its
+normal driver discovery/download when no installed driver is available.
+
+If the browser executable or driver is outside normal discovery locations,
+provide the native browser executable with `--browser-binary` and the directory
+containing the driver with `--driver-dir`. The driver directory must contain
+the matching executable (for example, `chromedriver` or `geckodriver` on
+macOS/Linux, and `chromedriver.exe` or `geckodriver.exe` on Windows). Quote
+paths that contain spaces. These optional arguments can be combined; each
+example is a single command line:
+
+macOS/Linux shell:
+
+```bash
+mise exec -- python -m scripts.inspect_site --browser chromium --browser-binary "/path/to/Chrome executable" --driver-dir "/path/to/driver directory"
+```
+
+Windows PowerShell:
+
+```powershell
+mise exec -- python -m scripts.inspect_site --browser chromium --browser-binary "C:\Program Files\Google\Chrome\Application\chrome.exe" --driver-dir "C:\Tools\ChromeDriver"
+```
+
+Output contains visible control attributes such as tag, role, test ID, and
+accessibility state. It omits input values, page HTML, scripts, storage, and
+URLs. UUID and URN payloads in IDs are redacted. By default it also omits button
+and link text because that can include private budget or transaction details.
+Use `--include-text` only when needed, and review the output before sharing it;
+visible text and accessibility labels may contain personal or financial data.
+The saved JSON contains the same data as the terminal output, including text
+when `--include-text` is enabled. Git ignore prevents accidental tracking; review
+captures before sharing them and remove local files when they are no longer needed.
+The inspector currently captures the main document; controls inside iframes or
+shadow roots require additional inspection. The same workflow can support login,
+transaction listing, and transaction-editing maintenance without performing any
+account actions automatically.
+
+## Packaging status
+
+This repository currently has no `pyproject.toml` or `setup.py`. Import
+`EveryDollarAPI` from `everydollar_api.py` while running from the checkout root.
+`pip install .`, editable installs, wheel builds, and a console command are not
+supported yet.
+
+Source packaging and the CLI are planned in
+[issue #11](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/issues/11).
+Add and validate installation/build commands when that packaging exists.

@@ -1,0 +1,84 @@
+name: '🧪 Unit Tests'
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: unit-tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  unit-tests:
+    name: Unit tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      MISE_PYTHON_VERSION: ${{ matrix.python-version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            python-version: "3.15"
+          - os: macos-latest
+            python-version: "3.11"
+          - os: macos-latest
+            python-version: "3.15"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up mise and Python
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          cache_key: "{{default}}-python${{ matrix.python-version }}-${{ hashFiles('requirements.txt') }}"
+
+      - name: Locate pip download cache
+        id: pip-cache
+        run: |
+          pip_cache_dir="$(mise exec -- python -m pip --isolated cache dir)"
+          printf 'path=%s\n' "$pip_cache_dir" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pip downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pip-cache.outputs.path }}
+          key: pip-${{ runner.os }}-${{ runner.arch }}-python${{ matrix.python-version }}-${{ hashFiles('requirements.txt') }}
+
+      - name: Set up project dependencies
+        run: mise run setup
+
+      - name: Run unit tests
+        id: tests
+        run: mise run test 2>&1 | tee "$RUNNER_TEMP/unit-tests.log"
+
+      - name: Summarize test results
+        if: ${{ always() && steps.tests.outcome != 'skipped' }}
+        env:
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
+          TEST_OS: ${{ matrix.os }}
+          TEST_PYTHON: ${{ matrix.python-version }}
+        run: |
+          {
+            printf '### Unit tests (%s, Python %s)\n\n' "$TEST_OS" "$TEST_PYTHON"
+            printf 'Result: **%s**\n\n' "$TEST_OUTCOME"
+            if [[ -f "$RUNNER_TEMP/unit-tests.log" ]]; then
+              printf '```text\n'
+              tail -n 5 "$RUNNER_TEMP/unit-tests.log"
+              printf '\n```\n'
+            fi
+            printf '\nSee the Run unit tests log for individual test results and failure details.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
