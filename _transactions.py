@@ -52,6 +52,10 @@ const [path, timeout, done] = arguments;
 if (location.origin !== 'https://www.everydollar.com') {
     done({kind: 'session'}); return;
 }
+const csrf = window._CSRF;
+if (typeof csrf !== 'string' || !csrf.trim()) {
+    done({kind: 'session'}); return;
+}
 const started = performance.now();
 const controller = new AbortController();
 let finished = false;
@@ -76,10 +80,12 @@ function safeNumbers(value) {
 }
 (async () => {
     try {
-        const response = await fetch(path, {
+        const headers = new Headers({Accept: 'application/json', 'X-CSRF-TOKEN': csrf});
+        const request = new Request(path, {
             method: 'GET', credentials: 'same-origin', redirect: 'manual',
-            headers: {Accept: 'application/json'}, signal: controller.signal
+            headers, signal: controller.signal
         });
+        const response = await fetch(request);
         if (response.type === 'opaqueredirect' || response.redirected ||
             (response.status >= 300 && response.status < 400)) {
             finish({kind: 'session'}); return;

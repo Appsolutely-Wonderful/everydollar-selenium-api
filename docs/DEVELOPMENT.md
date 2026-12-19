@@ -282,6 +282,11 @@ and atomic diagnostic captures. Generated 1,000/5,000/10,000-row months validate
 client behavior only. Never copy actual HARs, account responses, session cookies,
 or CSRF tokens into test fixtures.
 
+Every transaction read requires the current EveryDollar page's `window._CSRF`
+value. The browser transport attaches it in memory as `X-CSRF-TOKEN` to each
+same-origin GET. Do not log or persist the token; read failures before a request
+also occur when the authenticated page does not expose a valid token.
+
 Response captures under `artifacts/transactions/` contain private financial data.
 They are ignored, opt-in, and never read as a cache. Incomplete runs lack the
 `COMPLETE` marker. The browser continues to honor upstream cache headers.

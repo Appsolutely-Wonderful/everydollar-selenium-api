@@ -3,7 +3,7 @@
 **Feature branch**: `003-read-transactions`
 **Created**: 2026-12-17
 **Contract settled**: 2026-12-18
-**Status**: Implemented and pushed; draft PR #19 updated. Validation scope is recorded below.
+**Status**: Implemented; PR #19 is ready for review. Validation scope is recorded below.
 **Issue**: [Read and update existing transactions #10](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/issues/10) (read portion only)
 **Prerequisite**: [PR #14](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/pull/14), containing specs 001 and 002, and inherited [PR #13](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/pull/13).
 
@@ -78,9 +78,15 @@ api.get_transactions(include_details=True, include_accounts=True)
 
 All requests are sequential GETs through driver.execute_async_script and browser
 fetch, using fixed relative paths on https://www.everydollar.com with
-credentials='same-origin'. Browser-managed HTTP caching remains at its default.
-Do not copy cookies/tokens, export credentials, add an HTTP client, intercept
-network traffic, or read framework internals.
+credentials='same-origin'. Before every request, read the current non-empty
+string `window._CSRF` in browser JavaScript and attach it as the named
+`X-CSRF-TOKEN` header using native Headers/Request objects. Missing, blank, or
+non-string token fails as a session error before network access. Do not return,
+log, persist, or cache the token. The browser attaches cookies. This observed
+page contract is not a documented stable API and adds a read-time session-token
+prerequisite. Browser-managed HTTP caching remains at its default.
+Do not copy cookies, export credentials, add an HTTP
+client, intercept network traffic, or read other framework internals.
 
 | Purpose | Endpoint | Requests per method call |
 | --- | --- | --- |
@@ -414,3 +420,26 @@ run tests. The direct command above executes the configured unittest task.
 A fresh local Chrome retry stalled and was interrupted, so the 11-check browser
 result above remains earlier evidence, not a rerun of the final numeric guard.
 No authenticated live checks were repeated during publication.
+
+### CSRF follow-up validation (2026-12-19)
+
+All monthly, Pending, detail, and account GETs share the updated transport and
+therefore attach the current page token. This intentionally adds a token
+prerequisite even though observed GETs succeeded without one; it matches the
+website's requests rather than asserting that every GET enforces CSRF validation.
+
+- Direct unittest discovery with warnings as errors passed all 69 tests on
+  macOS/Python 3.14.5, including inherited login/wait coverage.
+- `tests/browser_read_transport.py --driver <local-chromedriver>` passed 19
+  headless Chrome checks against invented localhost responses. These include
+  actual named headers on the wire, per-request token rotation, five invalid
+  token shapes rejected without a request, and the observed wrapper failure
+  pattern, in addition to all original transport/error/timeout/origin checks.
+- The exact revised async script returned `kind: ok` for one authenticated live
+  transaction detail GET in Chrome. Network metadata confirmed named CSRF and
+  JSON Accept headers with no numeric header names. No live writes, token values,
+  cookies, or account response fixtures were recorded by this follow-up.
+
+These checks do not establish live behavior for every endpoint, token rotation
+across login/reload, or native Firefox/Windows browsers. CI results for prior
+heads remain historical; current-head results belong in the PR description.
