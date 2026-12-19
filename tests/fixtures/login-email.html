@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <body>
+    <form class="_form-login-id">
+      <label for="username">Email address</label>
+      <input id="username" name="username" type="text"
+             autocomplete="username webauthn" required>
+      <button type="submit" name="action" data-action-button-primary="true">
+        Continue
+      </button>
+    </form>
+    <form class="_form-passkey-challenge">
+      <button type="submit" name="action">Continue With a Passkey</button>
+    </form>
+    <input class="hide" type="password" autocomplete="off" hidden
+           tabindex="-1" aria-hidden="true">
+  </body>
+</html>

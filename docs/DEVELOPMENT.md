@@ -67,6 +67,13 @@ and exits nonzero for failed tests or import errors. Run it from this
 repository's root. Empty discovery follows the standard unittest exit behavior;
 there is no custom test runner or empty-suite guard.
 
+For tests that wait for controls or rendering, use the shared
+`tests/wait_helpers.py` helper: `WaitUntil(driver).until(condition)`.
+Its `timeout_ms` parameter defaults to 1000 milliseconds, polling every
+10 milliseconds and returning as soon as the condition succeeds. Override the
+maximum when needed; avoid deadlines shorter than normal CI scheduling delays.
+Login tests use it for every Selenium wait; immediate mock assertions need no wait.
+
 Baseline tests cover existing Firefox constructor calls in both display modes
 and expense/income transaction form interactions. Keep those tests passing when
 adding browser support; add tests for new behavior before implementing it.
@@ -117,9 +124,10 @@ establish that the hosted matrix or scheduled dependency updates have run.
 
 ## Check real browser startup separately
 
-The baseline `EveryDollarAPI` requires Firefox and geckodriver. The standalone
-inspection command supports Firefox and Chromium; install the selected browser
-and provide its compatible driver.
+`EveryDollarAPI(headless, *, browser="firefox", browser_binary=None)` supports
+Firefox/geckodriver (the default) and Chrome/Chromium/chromedriver. The standalone
+inspection command supports the same browser choices. Install the selected
+browser and provide its compatible driver.
 
 The project pins Selenium 4.7.2. If Selenium cannot find or manage a compatible
 driver for the installed browser, install the matching driver yourself and make
@@ -127,13 +135,14 @@ it available on `PATH`. Confirm the browser and driver versions before testing;
 browser auto-updates can make an existing driver incompatible. A supplied
 `browser_binary` selects the browser executable and does not set the driver path.
 
-For a baseline library browser smoke check:
+For a library browser smoke check:
 
 1. Record the operating system, Python, Selenium, browser, and driver versions.
-2. Construct `EveryDollarAPI(headless=True)` and load a harmless local or
+2. Construct `EveryDollarAPI(headless=True, browser="chromium")` (or
+   `browser="firefox"`) and load a harmless local or
    `data:` page, checking that the expected content loads.
 3. Repeat with `headless=False` where a display is available.
-4. Verify that Firefox and geckodriver are discoverable on the current machine.
+4. Verify that the selected browser and its driver are discoverable.
 5. Ensure the WebDriver session is terminated, including when the check fails.
 6. Record results separately from mocked tests and identify unavailable combinations.
 
@@ -141,9 +150,32 @@ No account login or transaction creation is needed. The existing cleanup code
 calls `driver.close()`, which closes a window rather than guaranteeing complete
 session termination; smoke-check teardown must account for that limitation.
 
-The existing library constructor is Firefox-only. Browser selection shown in
-the inspection commands below applies to that standalone developer tool and
-does not imply library browser support.
+Existing positional and keyword `headless` calls continue to select Firefox.
+`browser_binary` accepts the native executable path on macOS or Windows; no
+operating-system-specific path is embedded in the library. Unknown browser
+names fail before a driver starts. Login and transaction methods are unchanged
+by browser selection.
+
+## Modern login behavior and validation
+
+`EveryDollarAPI.login(username, password)` follows the email/Continue and
+password/Sign In screens. It handles an optional post-login dialog and the
+observed Go to Budget recovery page by navigating directly to `/app/budget`,
+then waits for the transactions tab to be
+selected. An already-selected tab stays open; legacy panel readiness remains a
+fallback. The method does not open or submit a transaction form during login.
+Login clicks retry temporary canvas/advertisement interception within bounded
+waits, re-locating the control each time. Missing controls, persistent overlays,
+or incomplete navigation raise a step-specific `TimeoutError`.
+
+Login tests use sanitized fixtures and a staged fake driver, without account
+access. Local browser fixture checks are recorded in
+[spec 001's validation record](../specs/001-every-dollar-login/plan.md#validation-record).
+The current site's tab selection attributes and inherited optional-dialog/legacy
+selectors remain unverified assumptions. Automated live account testing is
+deferred; contributor credentials are not required or requested. Passkey, SSO,
+MFA, and CAPTCHA flows are outside this implementation. Transaction form
+selectors may need independent updates even when login succeeds.
 
 ## Inspect the live login and budget controls
 
@@ -228,3 +260,64 @@ supported yet.
 Source packaging and the CLI are planned in
 [issue #11](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/issues/11).
 Add and validate installation/build commands when that packaging exists.
+
+## Read-transactions validation
+
+Spec 003 adds `get_transactions` while preserving the login and UI-based add
+methods. Its implementation lives in `_transactions.py`; the public method and
+read model imports remain in `everydollar_api.py`. No extra dependency is needed.
+
+Run the synthetic read tests, then the full suite:
+
+```sh
+python -W error -m unittest discover -s tests -p 'test_read_transactions.py' -v
+mise run test
+```
+
+The fixtures are invented in the test module. Coverage includes monthly/YTD
+bounds, status lifecycle and full splits, all four independent enrichment-flag
+combinations (zero detail/accounts GETs by default), authoritative opt-in details,
+Pending UTC dates, account joins, duplicates, safe failures, timeout restoration,
+and atomic diagnostic captures. Generated 1,000/5,000/10,000-row months validate
+client behavior only. Never copy actual HARs, account responses, session cookies,
+or CSRF tokens into test fixtures.
+
+Every transaction read requires the current EveryDollar page's `window._CSRF`
+value. The browser transport attaches it in memory as `X-CSRF-TOKEN` to each
+same-origin GET. Do not log or persist the token; read failures before a request
+also occur when the authenticated page does not expose a valid token.
+
+Response captures under `artifacts/transactions/` contain private financial data.
+They are ignored, opt-in, and never read as a cache. Incomplete runs lack the
+`COMPLETE` marker. The browser continues to honor upstream cache headers.
+
+A live Chrome smoke test of the initial implementation returned 110 December
+rows using 109 GETs with both enrichments active. Both enrichments are now
+independent opt-ins: include_details=False and include_accounts=False by default.
+Default reads retain monthly data and IDs; names stay None and monthly null
+descriptions stay None. Pending descriptions are provided directly. A subsequent
+live smoke test confirmed the same 110 rows with just 2 GETs under these defaults,
+with account IDs preserved and all four Pending descriptions available.
+Native Windows/Firefox and live expired-session handling remain unverified;
+credential-free unit tests do not establish those platform or upstream guarantees.
+
+For an opt-in real-browser transport check using only a temporary local HTTP
+server, run from the repository root:
+
+```sh
+python -W error tests/browser_read_transport.py \
+  --browser-binary /path/to/chrome --driver /path/to/chromedriver
+```
+
+Both executable arguments may be omitted when Selenium can discover them. This
+opens an isolated headless profile and checks the actual async script against
+synthetic JSON, HTML, malformed content, unsafe integers, redirects, rate-limit
+responses, network failures and a slow body. Only the script's origin guard is
+substituted for the localhost fixture; a separate check confirms the production
+guard rejects localhost. No production origin override exists in the library.
+This check is separate from `mise run test` and needs no account credentials.
+
+On 2026-12-18, the implementation passed 28 focused read tests and the full
+65-test suite on macOS/Python 3.14.5. The local Chrome fixture passed all 11
+transport checks. This is local implementation evidence, not a live EveryDollar
+or native Windows/Firefox result.
