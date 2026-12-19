@@ -19,7 +19,15 @@ from selenium.common.exceptions import ElementClickInterceptedException, StaleEl
 from time import monotonic
 from datetime import date, datetime
 
-from _transactions import Transaction, TransactionAllocation, read_transactions as _read_transactions
+from _transaction_models import (
+    Transaction, TransactionAllocation, ManualTransaction, SyncedTransaction,
+    PendingTransaction,
+)
+from _transactions import read_transactions as _read_transactions
+from _transaction_updates import (
+    TransactionConflictError, TransactionWriteError,
+    update_transaction as _update_transaction,
+)
 
 class EveryDollarAPI:
     """
@@ -205,6 +213,15 @@ class EveryDollarAPI:
             status=status, title_contains=title_contains, save_responses=save_responses,
             include_details=include_details, include_accounts=include_accounts,
         )
+
+    def update_transaction(self, transaction: Transaction) -> Transaction:
+        """Save allowed edits to a library-read transaction and verify the result.
+
+        The returned object has a fresh edit baseline. Writes are never retried;
+        TransactionWriteError reports rejected, unknown, or unverified outcomes
+        and an applied outcome when only post-save browser cleanup failed.
+        """
+        return _update_transaction(self.driver, self.timeout, transaction)
 
     def _open_transaction_menu(self):
         self._wait_for_load(By.XPATH, self.ADD_TRANSACTION_BTN_XPATH)

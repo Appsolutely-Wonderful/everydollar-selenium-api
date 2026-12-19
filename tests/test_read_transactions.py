@@ -10,7 +10,8 @@ from unittest.mock import MagicMock, patch
 
 from selenium.common.exceptions import TimeoutException, WebDriverException
 
-from everydollar_api import EveryDollarAPI, Transaction, TransactionAllocation
+from everydollar_api import (EveryDollarAPI, ManualTransaction, PendingTransaction,
+                             SyncedTransaction, Transaction, TransactionAllocation)
 
 
 class DateMeta(type):
@@ -85,6 +86,7 @@ class ReadTransactionsTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         item = result[0]
         self.assertIsInstance(item, Transaction)
+        self.assertIsInstance(item, SyncedTransaction)
         self.assertEqual((item.id, item.source, item.status, item.type), ('one', 'posted', 'new', 'expense'))
         self.assertEqual((item.amount, item.date, item.transaction_datetime),
                          (Decimal('-9.64'), date(2026, 12, 17), None))
@@ -104,6 +106,7 @@ class ReadTransactionsTests(unittest.TestCase):
         self.rows = [posted(note='List note', checkNumber='0012', description=None)]
         self.details['one'] = posted(description='Detail description')
         item = self.api.get_transactions()[0]
+        self.assertIsInstance(item, SyncedTransaction)
         self.assertEqual((item.description, item.note, item.check_number), (None, 'List note', '0012'))
         self.assertEqual((item.account_id, item.financial_account_id, item.bank_transaction_id),
                          ('account', None, 'bank-transaction'))
@@ -165,6 +168,20 @@ class ReadTransactionsTests(unittest.TestCase):
                             for t in result))
         self.accounts = []
         self.assertTrue(all(t.account_name is None for t in self.api.get_transactions()))
+
+    def test_posted_origin_subtypes_nullable_merchant_and_private_snapshot(self):
+        self.rows = [posted('manual', bankTransactionId=None, merchant=None),
+                     posted('synced', bankTransactionId='bank-id')]
+        results = self.api.get_transactions(title_contains='')
+        self.assertEqual([type(item) for item in results], [ManualTransaction, SyncedTransaction])
+        self.assertTrue(all(isinstance(item, Transaction) for item in results))
+        self.assertEqual([item.id for item in self.api.get_transactions(title_contains='x')], [])
+        manual = results[0]
+        self.assertNotIn('_original', repr(manual))
+        self.assertFalse(ManualTransaction.__dataclass_fields__['_original'].init)
+        self.assertFalse(ManualTransaction.__dataclass_fields__['_original'].compare)
+        twin = self.api.get_transactions()[0]
+        self.assertEqual(manual, twin)
 
     def test_money_independent_of_decimal_context(self):
         self.rows = [posted(amount=9007199254740991)]
@@ -243,6 +260,7 @@ class ReadTransactionsTests(unittest.TestCase):
         result = self.api.get_transactions(status='all')
         self.assertEqual([(t.source, t.id) for t in result], [('pending', 'one'), ('posted', 'one')])
         item = result[0]
+        self.assertIsInstance(item, PendingTransaction)
         self.assertEqual(item.date, date(2026, 12, 18))
         self.assertEqual(item.transaction_datetime, datetime(2026, 12, 18, 1, 30, tzinfo=timezone.utc))
         self.assertEqual((item.status, item.type, item.amount), ('pending', 'expense', Decimal('-1.00')))
@@ -266,24 +284,52 @@ class ReadTransactionsTests(unittest.TestCase):
             with self.subTest(rows=rows), self.assertRaises(RuntimeError):
                 self.api.get_transactions(status='pending')
 
-    def test_malformed_posted_fields_fail_safely(self):
+    def test_malformed_posted_records_are_skipped_with_valid_records_kept(self):
         for changes in (dict(amount=True), dict(amount=1.5), dict(amount=9007199254740992),
                         dict(date='20261217'), dict(date='bad-private-value'), dict(id=123),
-                        dict(id='..'), dict(merchant=None), dict(allocations={}),
+                        dict(id='..'), dict(allocations={}),
                         dict(allocations=[dict(allocation(), whole=1)]), dict(deletedAt='invalid')):
-            self.rows = [posted(**changes)]
+            self.rows = [posted('invalid', **changes), posted('valid')]
             # Avoid fixture-side date filtering so the library sees invalid dates.
             def invalid(script, path, timeout):
                 return dict(kind='ok', data=dict(startDate='2026-12-01', endDate='2026-12-18',
                                                 transactions=deepcopy(self.rows)))
             self.api.driver.execute_async_script.side_effect = invalid
-            with self.subTest(changes=changes), self.assertRaises(RuntimeError) as error:
-                self.api.get_transactions()
-            self.assertNotIn('bad-private-value', str(error.exception))
+            with self.subTest(changes=changes), self.assertLogs('_transactions', level='WARNING') as logs:
+                result = self.api.get_transactions()
+            self.assertEqual([item.id for item in result], ['valid'])
+            self.assertNotIn('bad-private-value', '\n'.join(logs.output))
+            self.assertNotIn('invalid', '\n'.join(logs.output))
+        self.rows = [posted('invalid', merchant=None), posted('valid')]
+        self.assertEqual([item.id for item in self.api.get_transactions()], ['invalid', 'valid'])
+        self.assertIsNone(self.api.get_transactions()[0].merchant)
         self.rows = [posted()]
         del self.rows[0]['note']
-        with self.assertRaises(RuntimeError):
-            self.api.get_transactions()
+        self.rows.append(posted('valid'))
+        self.api.driver.execute_async_script.side_effect = lambda script, path, timeout: dict(
+            kind='ok', data=dict(startDate='2026-12-01', endDate='2026-12-18',
+                                 transactions=deepcopy(self.rows)))
+        with self.assertLogs('_transactions', level='WARNING'):
+            self.assertEqual([item.id for item in self.api.get_transactions()], ['valid'])
+
+    def test_unclassifiable_posted_origin_is_skipped(self):
+        for source_value in ('', 12, [], False):
+            self.rows = [posted('invalid', bankTransactionId=source_value), posted('valid')]
+            with self.subTest(source=source_value), self.assertLogs('_transactions', level='WARNING'):
+                self.assertEqual([item.id for item in self.api.get_transactions()], ['valid'])
+
+    def test_all_invalid_posted_records_are_distinct_from_empty_result(self):
+        self.rows = [posted('invalid', bankTransactionId='')]
+        self.api.driver.execute_async_script.side_effect = lambda script, path, timeout: dict(
+            kind='ok', data=dict(startDate='2026-12-01', endDate='2026-12-18',
+                                 transactions=deepcopy(self.rows)))
+        with self.assertLogs('_transactions', level='WARNING') as logs:
+            self.assertEqual(self.api.get_transactions(), [])
+        warning = '\n'.join(logs.output)
+        self.assertIn('1', warning)
+        self.assertNotIn('invalid', warning)
+        self.assertNotIn('bad-private-value', warning)
+        self.assertNotIn('bank-transaction', warning)
 
     def test_bad_envelopes_and_out_of_month(self):
         for data in ([], {}, dict(startDate='2026-12-01', endDate='2026-12-18', transactions={}),
@@ -371,11 +417,57 @@ class ReadTransactionsTests(unittest.TestCase):
                     self.assertTrue((run / 'COMPLETE').exists())
                     self.assertEqual(len(list(run.iterdir())), 2)
                 self.details['one'] = None
-                with self.assertRaises(RuntimeError):
-                    self.api.get_transactions(save_responses=True, include_details=True)
+                self.assertEqual(self.api.get_transactions(save_responses=True, include_details=True), [])
                 incomplete = [run for run in root.iterdir() if not (run / 'COMPLETE').exists()]
                 self.assertEqual(len(incomplete), 1)
-                self.assertEqual(len(list(incomplete[0].iterdir())), 1)
+                self.assertTrue((incomplete[0] / 'PARTIAL').exists())
+                self.assertEqual(len(list(incomplete[0].glob('rejected-records-*.json'))), 1)
+                self.assertEqual(len(list(incomplete[0].glob('transactions-*.json'))), 1)
+
+    def test_skipped_posted_capture_is_numbered_private_and_partial(self):
+        self.rows = [posted('bad-one', bankTransactionId=''),
+                     posted('good'), posted('bad-two', amount=True)]
+        with tempfile.TemporaryDirectory() as directory, patch(
+                '_transactions.__file__', str(Path(directory) / 'module.py')):
+            with self.assertLogs('_transactions', level='WARNING'):
+                result = self.api.get_transactions(save_responses=True)
+            self.assertEqual([item.id for item in result], ['good'])
+            run, = (Path(directory) / 'artifacts' / 'transactions').iterdir()
+            rejected = sorted(run.glob('rejected-records-*.json'))
+            self.assertEqual([item.name for item in rejected],
+                             ['rejected-records-0001.json', 'rejected-records-0002.json'])
+            diagnostics = [json.loads(item.read_text(encoding='utf-8')) for item in rejected]
+            self.assertEqual([item['row']['id'] for item in diagnostics], ['bad-one', 'bad-two'])
+            self.assertTrue(all(item['stage'] and item['reason'] for item in diagnostics))
+            self.assertTrue((run / 'PARTIAL').exists())
+            self.assertFalse((run / 'COMPLETE').exists())
+
+    def test_all_rejected_capture_has_partial_zero_returned(self):
+        self.rows = [posted('bad', bankTransactionId='')]
+        with tempfile.TemporaryDirectory() as directory, patch(
+                '_transactions.__file__', str(Path(directory) / 'module.py')):
+            with self.assertLogs('_transactions', level='WARNING'):
+                self.assertEqual(self.api.get_transactions(save_responses=True), [])
+            run, = (Path(directory) / 'artifacts' / 'transactions').iterdir()
+            manifest = json.loads((run / 'PARTIAL').read_text(encoding='utf-8'))
+            self.assertEqual((manifest['returned'], manifest['rejected']), (0, 1))
+            self.assertFalse((run / 'COMPLETE').exists())
+
+    def test_rejected_record_capture_failure_is_safe_oserror(self):
+        self.rows = [posted('bad', bankTransactionId='')]
+        with tempfile.TemporaryDirectory() as directory, patch(
+                '_transactions.__file__', str(Path(directory) / 'module.py')):
+            from _transactions import _capture
+            def fail_rejected(directory, name, data):
+                if name.startswith('rejected-records-'):
+                    raise OSError('private secret')
+                return _capture(directory, name, data)
+            with patch('_transactions._capture', side_effect=fail_rejected):
+                with self.assertRaisesRegex(OSError, 'capture write failed') as caught:
+                    self.api.get_transactions(save_responses=True)
+            self.assertNotIn('private secret', str(caught.exception))
+            self.assertFalse(list(Path(directory).rglob('COMPLETE')))
+            self.assertFalse(list(Path(directory).rglob('PARTIAL')))
 
     def test_capture_write_and_marker_failures(self):
         with tempfile.TemporaryDirectory() as directory, patch('_transactions.__file__', str(Path(directory) / 'module.py')):

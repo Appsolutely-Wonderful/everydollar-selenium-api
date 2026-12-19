@@ -1,9 +1,8 @@
 """Internal read-only transaction transport and models; public exports live in everydollar_api."""
 
-from datetime import date, datetime, timedelta, timezone
-from dataclasses import dataclass
-from decimal import Decimal
+from datetime import date, datetime, timedelta
 import json
+import logging
 import math
 from pathlib import Path
 import tempfile
@@ -11,40 +10,24 @@ from urllib.parse import quote
 
 from selenium.common.exceptions import TimeoutException
 
+from _transaction_models import (
+    ManualTransaction,
+    PendingTransaction,
+    SyncedTransaction,
+    Transaction,
+    TransactionAllocation,
+    _identifier,
+    _money,
+    _read_date,
+    _string,
+    parse_transaction,
+    public_values,
+    snapshot_transaction,
+)
 
-@dataclass
-class TransactionAllocation:
-    id: str
-    transaction_id: str
-    budget_id: str
-    budget_item_id: str
-    amount: Decimal
-    date: date
-    merchant: str | None
-    label: str | None
-    whole: bool
 
-
-@dataclass
-class Transaction:
-    id: str
-    source: str
-    status: str
-    type: str | None
-    amount: Decimal
-    date: date
-    transaction_datetime: datetime | None
-    merchant: str
-    description: str | None
-    account_id: str | None
-    account_name: str | None
-    institution_name: str | None
-    financial_account_id: str | None
-    bank_transaction_id: str | None
-    allocations: tuple[TransactionAllocation, ...]
-    check_number: str | None
-    note: str | None
-    deleted_at: date | None
+_LOGGER = logging.getLogger(__name__)
+_transaction = parse_transaction
 
 
 _READ_JSON_SCRIPT = r"""
@@ -121,79 +104,6 @@ function safeNumbers(value) {
     }
 })();
 """
-
-
-def _string(value, nullable=False):
-    if nullable and value is None:
-        return None
-    if not isinstance(value, str):
-        raise ValueError
-    return value
-
-
-def _identifier(value, nullable=False):
-    value = _string(value, nullable)
-    if value is not None and (not value or value in ('.', '..') or
-                              any(ord(c) < 32 for c in value)):
-        raise ValueError
-    return value
-
-
-def _read_date(value):
-    value = _string(value)
-    result = date.fromisoformat(value)
-    if result.isoformat() != value:
-        raise ValueError
-    return result
-
-
-def _money(value):
-    if type(value) is not int or abs(value) > 9007199254740991:
-        raise ValueError
-    return Decimal(f"{'-' if value < 0 else ''}{abs(value) // 100}.{abs(value) % 100:02d}")
-
-
-def _allocation(row):
-    if type(row['whole']) is not bool:
-        raise ValueError
-    return TransactionAllocation(
-        _identifier(row['id']), _identifier(row['transactionId']),
-        _identifier(row['budgetId']), _identifier(row['budgetItemId']),
-        _money(row['amount']), _read_date(row['date']),
-        _string(row['merchant'], True), _string(row['label'], True), row['whole'],
-    )
-
-
-def _transaction(row, pending=False):
-    amount = _money(row['amount'])
-    if pending:
-        timestamp = datetime.fromisoformat(_string(row['transactionDate']).replace('Z', '+00:00'))
-        if timestamp.tzinfo is None or timestamp.utcoffset() is None:
-            raise ValueError
-        timestamp = timestamp.astimezone(timezone.utc)
-        transaction_date, deleted, allocations = timestamp.date(), None, ()
-        status = 'pending'
-    else:
-        timestamp = None
-        transaction_date = _read_date(row['date'])
-        deleted = None if row['deletedAt'] is None else _read_date(row['deletedAt'])
-        if not isinstance(row['allocations'], list):
-            raise ValueError
-        allocations = tuple(_allocation(a) for a in row['allocations'])
-        status = 'deleted' if deleted is not None else ('tracked' if allocations else 'new')
-    return Transaction(
-        id=_identifier(row['id']), source='pending' if pending else 'posted',
-        status=status, type='expense' if amount < 0 else ('income' if amount > 0 else None),
-        amount=amount, date=transaction_date, transaction_datetime=timestamp,
-        merchant=_string(row['merchant']), description=_string(row['description'], True),
-        account_id=_identifier(row['accountId' if pending else 'bankAccountId'], True),
-        account_name=None, institution_name=None,
-        financial_account_id=None if pending else _identifier(row['financialAccountId'], True),
-        bank_transaction_id=None if pending else _identifier(row['bankTransactionId'], True),
-        allocations=allocations,
-        check_number=None if pending else _string(row['checkNumber'], True),
-        note=None if pending else _string(row['note'], True), deleted_at=deleted,
-    )
 
 
 def _ranges(months, ytd, month, status, title_contains, save_responses, timeout):
@@ -300,7 +210,7 @@ def read_transactions(driver, timeout, *, months: int | None = None, ytd: bool =
     def matches(transaction):
         return (first <= transaction.date <= last and
                 (status == 'all' or transaction.status == status) and
-                (needle is None or needle in transaction.merchant.casefold()))
+                (needle is None or needle in (transaction.merchant or '').casefold()))
 
     def parse(row, stage, pending=False):
         try:
@@ -308,9 +218,13 @@ def read_transactions(driver, timeout, *, months: int | None = None, ytd: bool =
         except (KeyError, TypeError, ValueError, OverflowError):
             raise RuntimeError(f"{stage}: transaction schema error") from None
 
-    def unique(rows, seen, stage, start, end):
+    def unique(rows, seen, stage, start, end, reject):
         for row in rows:
-            transaction = parse(row, stage)
+            try:
+                transaction = parse(row, stage)
+            except RuntimeError:
+                reject('posted list', 'transaction schema error', row)
+                continue
             if not start <= transaction.date <= end:
                 raise RuntimeError(f"{stage}: out-of-month transaction")
             if transaction.id in seen:
@@ -326,6 +240,28 @@ def read_transactions(driver, timeout, *, months: int | None = None, ytd: bool =
     except Exception:
         raise RuntimeError('browser-session: unusable WebDriver') from None
     capture_directory = None
+    rejected = {}
+    rejected_index = 0
+
+    def capture(name, data, stage):
+        nonlocal capture_directory
+        try:
+            if capture_directory is None:
+                root = Path(__file__).resolve().parent / 'artifacts' / 'transactions'
+                root.mkdir(parents=True, exist_ok=True)
+                capture_directory = Path(tempfile.mkdtemp(prefix='run-', dir=root))
+            _capture(capture_directory, name, data)
+        except OSError:
+            raise OSError(f"{stage}: capture write failed") from None
+
+    def reject(stage, reason, row):
+        nonlocal rejected_index
+        rejected[stage] = rejected.get(stage, 0) + 1
+        if save_responses:
+            rejected_index += 1
+            capture(f'rejected-records-{rejected_index:04d}.json',
+                    {'stage': stage, 'reason': reason, 'row': row}, stage)
+
     try:
         transactions = []
         seen = {}
@@ -336,28 +272,26 @@ def read_transactions(driver, timeout, *, months: int | None = None, ytd: bool =
                         f"?startDate={start.isoformat()}&endDate={end.isoformat()}")
                 # shortcut: assume complete monthly responses; revisit if upstream exposes limits.
                 data = _read_json(driver, timeout, path, stage)
+                if save_responses:
+                    capture(f'transactions-{start}-to-{end}.json', data, stage)
                 if (not isinstance(data, dict) or data.get('startDate') != start.isoformat() or
                         data.get('endDate') != end.isoformat() or
                         not isinstance(data.get('transactions'), list)):
                     raise RuntimeError(f"{stage}: list schema error")
-                candidates = list(unique(data['transactions'], seen, stage, start, end))
-                if save_responses:
-                    try:
-                        if capture_directory is None:
-                            root = Path(__file__).resolve().parent / 'artifacts' / 'transactions'
-                            root.mkdir(parents=True, exist_ok=True)
-                            capture_directory = Path(tempfile.mkdtemp(prefix='run-', dir=root))
-                        _capture(capture_directory, f'transactions-{start}-to-{end}.json', data)
-                    except OSError:
-                        raise OSError(f"{stage}: capture write failed") from None
+                candidates = list(unique(data['transactions'], seen, stage, start, end, reject))
                 for candidate in candidates:
                     if not matches(candidate):
                         continue
                     if include_details:
                         detail_stage = f"posted detail {start.isoformat()} to {end.isoformat()}"
-                        detail = parse(_read_json(driver, timeout,
+                        detail_data = _read_json(driver, timeout,
                             '/app/api/transactions/' + quote(candidate.id, safe=''), detail_stage
-                        ), detail_stage)
+                        )
+                        try:
+                            detail = parse(detail_data, detail_stage)
+                        except RuntimeError:
+                            reject('posted detail', 'transaction schema error', detail_data)
+                            continue
                         if detail.id != candidate.id:
                             raise RuntimeError(f"{detail_stage}: identity mismatch")
                         candidate = detail
@@ -400,9 +334,21 @@ def read_transactions(driver, timeout, *, months: int | None = None, ytd: bool =
             driver.set_script_timeout(original_timeout)
         except Exception:
             raise RuntimeError('browser-session: script timeout restoration failed') from None
+    for transaction in transactions:
+        snapshot_transaction(transaction)
     if capture_directory is not None:
         try:
-            _capture(capture_directory, 'COMPLETE', True)
+            if rejected:
+                _capture(capture_directory, 'PARTIAL', {
+                    'returned': len(transactions), 'rejected': sum(rejected.values()),
+                    'by_stage': rejected, 'reason': 'transaction schema error',
+                })
+            else:
+                _capture(capture_directory, 'COMPLETE', True)
         except OSError:
             raise OSError('capture: completion write failed') from None
+    if rejected:
+        stages = ', '.join(f'{stage}={count}' for stage, count in rejected.items())
+        _LOGGER.warning('skipped %d posted record(s): %s; transaction schema error',
+                        sum(rejected.values()), stages)
     return transactions

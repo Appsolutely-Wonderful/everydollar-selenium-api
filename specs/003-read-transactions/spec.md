@@ -13,9 +13,10 @@ Read transactions through same-origin fetch executed by Selenium after login.
 Use the authenticated browser session; do not scroll virtualized cards, click
 Load Month, or open dialogs to retrieve data. Return exact read models for local
 consumers without changing account data. Keep login/add_transaction unchanged.
-This defines only retrieval, filtering, read failures, and diagnostic captures.
-No update/create contracts, write payloads, mutation behavior, or write-related
-cache invalidation are included. Issue #10 remains open for its update portion.
+This spec defines retrieval, filtering, read failures, and diagnostic captures.
+Its original exclusion of updates is superseded by [spec 004](../004-update-transactions/spec.md),
+which defines the update contract. Do not treat this historical read spec as
+evidence that update behavior was tested here.
 
 ## Public method
 
@@ -209,7 +210,7 @@ field is invented because the observed response supplies no currency code.
 | amount | Decimal | Signed dollar amount |
 | date | datetime.date | Posted date or Pending UTC date |
 | transaction_datetime | datetime.datetime or None | Aware UTC Pending timestamp; None for posted date-only data |
-| merchant | str | Full merchant; title_contains matches this field |
+| merchant | str or None | Full merchant; title_contains treats None as empty string |
 | description | str or None | Monthly description by default; full posted details when requested; Pending description directly |
 | account_id | str or None | Posted bankAccountId or Pending accountId |
 | account_name | str or None | accounts[id].name when include_accounts=True and found; otherwise None |
@@ -221,8 +222,9 @@ field is invented because the observed response supplies no currency code.
 | note | str or None | Posted note |
 | deleted_at | datetime.date or None | Observed posted deletion date, not a transaction date |
 
-Use merchant only; do not add an alias field named title. Preserve null optional
-strings as None and present empty strings as empty strings. Missing required
+Use merchant only; do not add an alias field named title. Optional strings,
+including merchant, preserve null as None and present empty strings as empty
+strings. Filtering treats null merchant as an empty string. Missing required
 schema fields are errors; fields unavailable by endpoint contract use the
 explicit None/empty values above. No raw response object is part of the model.
 
@@ -277,6 +279,12 @@ Sorting and deduplication do not mutate upstream account data.
   and HTML without logging their content; use manual redirect handling so fetch
   does not follow cross-origin redirects. An opaque redirect may conceal its
   destination: report a session/redirect error without claiming a known cause.
+- Malformed posted rows may be skipped with a warning and are omitted from
+  results. When capture diagnostics are enabled, malformed rows are written to
+  separate numbered diagnostic files. A resulting read is PARTIAL and must not
+  receive a COMPLETE marker. Malformed envelopes, Pending rows, conflicting
+  duplicate identities, and request failures remain fatal. Exact
+  duplicate records are deduplicated.
 - A failure in any required month/detail/Pending/accounts request or capture write
   raises and returns no collection. With include_details=True, do not silently downgrade to list summaries
   or omit failed months. This guarantees failure reporting, not snapshot isolation.
@@ -286,18 +294,20 @@ Sorting and deduplication do not mutate upstream account data.
 
 ## Optional diagnostic captures
 
-save_responses=False writes no response files. When True, save validated posted
-monthly list JSON only under repository-relative artifacts/transactions/, resolved
+save_responses=False writes no response files. When True, save posted
+monthly list JSON under repository-relative artifacts/transactions/, resolved
 from the module location using pathlib. It is already ignored by artifacts/.
 Use a unique per-call subdirectory and Windows-safe filenames such as
 transactions-2026-12-01-to-2026-12-18.json. Write UTF-8 JSON atomically, without
-request headers, cookies, tokens, URLs, or login data. Account, detail, and Pending
-responses are not captured in this first version; a pending-only call creates
-no capture directory. Document this limitation rather than calling it an export.
+request headers, cookies, tokens, URLs, or login data. Successful account, detail,
+and Pending responses are not captured; a pending-only call creates no directory.
+Spec 004 additionally saves rejected posted list/detail rows in numbered files.
+Document these limits rather than calling captures an export.
 
 Create the output directory lazily. Mark a run complete only after the full
-method succeeds, using a final COMPLETE marker; otherwise saved monthly files
-are partial diagnostic evidence. Never reuse captures to serve reads. Files
+method succeeds without skipped records, using a final COMPLETE marker. Spec 004
+writes a PARTIAL count manifest instead when malformed posted records were
+skipped; a hard failure leaves neither marker. Never reuse captures to serve reads. Files
 contain private financial data, not sanitized fixture data. Do not print bodies
 or make successful result delivery depend on users inspecting them.
 

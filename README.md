@@ -124,11 +124,36 @@ models. Negative amounts are expenses, positive amounts income, zero has
 `type=None`. Deleted status takes precedence over retained allocations; otherwise
 allocated transactions are Tracked and unallocated transactions are New.
 Splits retain all allocations and their original signs/order.
+`Transaction` is the shared base: posted reads return `ManualTransaction` or
+`SyncedTransaction`, and pending reads return `PendingTransaction`.
 See the [exact fields and types](specs/003-read-transactions/spec.md#returned-models).
+
+Edit existing posted transactions with `api.update_transaction(transaction)`.
+Pass the `Transaction` instance returned by `get_transactions`; its private read
+snapshot preserves fields outside the editable interface. Only New and Tracked
+transactions are accepted. Edit `merchant`, `note`, `check_number`, `date`, and
+signed Decimal `amount` on the instance before calling. Empty strings clear
+persisted merchant/note/check values. Read `None` values are preserved when
+unchanged, but setting an editable nullable field to `None` is invalid. Merchant
+is limited to 300 UTF-16 code units. Future dates are allowed.
+Allocations, account, deletion state, and lifecycle transitions cannot be
+edited. Amount/date edits on allocated transactions raise `NotImplementedError`.
+
+Requests use the browser's current CSRF token and cookies. A pre-PUT conflict
+raises `TransactionConflictError`; rejected, unknown, unverified, or applied write
+outcomes raise `TransactionWriteError` with a stage and optional status, including
+a verified save followed by cleanup failure. Do not
+retry or roll back automatically. A no-op returns the same instance without a
+write; a successful update returns a refreshed instance. See the
+[development guide](docs/DEVELOPMENT.md#update-existing-transactions).
 
 Pending preserves its aware UTC `transaction_datetime`; its `date` is the UTC
 calendar date. Pending provides only the current snapshot, even for historical
 queries. Unavailable Pending fields are `None` or an empty allocation tuple.
+Malformed posted transaction rows are warned about and skipped; malformed
+response envelopes, Pending rows, conflicting duplicate identities, and request
+failures remain fatal. Exact
+duplicate identities are deduplicated.
 Results sort by date descending, then source and ID ascending. With
 `include_details=True`, filters are reapplied to authoritative details if a
 transaction changes during retrieval; sequential reads are not an atomic
@@ -142,10 +167,14 @@ requested capture failures raise `OSError`. A failed required request raises
 without returning partial results. HTTP 429 reports a safe retry duration when
 available; the caller decides whether to try again.
 
-With `save_responses=True`, validated monthly list JSON is written atomically to
+With `save_responses=True`, monthly list JSON is written atomically to
 unique runs under ignored `artifacts/transactions/`, relative to the module.
-A `COMPLETE` marker appears only after the entire read succeeds. Files contain
-private financial data. Details, accounts and Pending are not captured; a
+A clean run gets a `COMPLETE` marker. Skipped bad rows are saved as numbered
+diagnostic files and produce a `PARTIAL` manifest with counts, without
+`COMPLETE`; hard failures produce neither marker. With default
+`save_responses=False`, no files are written. Files contain private financial
+data. Successful details, accounts, and Pending responses are not captured;
+rejected posted detail rows may appear in diagnostic files. A
 Pending-only call creates no capture directory. Captures are diagnostics, not
 an export or offline read mode.
 
