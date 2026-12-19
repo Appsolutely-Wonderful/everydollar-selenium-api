@@ -1,7 +1,7 @@
 # Implementation Plan: Update transactions
 
-**Status**: Ready for implementation; no runtime update code is delivered by this
-planning change. Earlier live research is recorded separately in the spec.
+**Status**: Implemented and validated locally; publication/CI are tracked in PR #22.
+Earlier live research is recorded separately from current runtime validation.
 **Contract**: [spec.md](spec.md).  **Prerequisite**: spec 003 at `1eefe38`
 ([PR #19](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/pull/19));
 this plans only the update portion of [issue #10](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/issues/10).
@@ -12,11 +12,13 @@ Delete/restore remains [issue #21](https://github.com/Appsolutely-Wonderful/ever
 Implement on the `004-update-transactions` branch after its spec-003 base is
 available. The smallest complete surface is:
 
-- `_transactions.py`: retain the existing `Transaction` import/field contract,
-  make it the shared dataclass base, add `ManualTransaction`,
-  `SyncedTransaction`, and `PendingTransaction`, immutable private read
-  snapshots, posted/pending parsing, a PUT-capable same-origin transport, safe
-  diagnostics, and the update orchestration.
+- `_transaction_models.py`: keep the existing dataclass constructor/field
+  contract, add manual/synced/pending subclasses, strict parsing, and immutable
+  snapshots shared by readers and updates.
+- `_transactions.py`: retain bounded GET transport, collection reads,
+  filtering/enrichment, and safe rejected-record diagnostics.
+- `_transaction_updates.py`: isolate the bounded PUT transport, public update
+  errors, validation, conflict checks, and verified save orchestration.
 - `everydollar_api.py`: re-export the base/subtypes and public write errors,
   and add `EveryDollarAPI.update_transaction(transaction)`. Keep
   `get_transactions` and all of its keyword-only arguments unchanged.
@@ -34,6 +36,10 @@ available. The smallest complete surface is:
 No dependency, HTTP client, cache, CLI, transaction-creation change, update
 options object, `TransactionUpdate` dataclass, automatic retry/rollback, or
 automatic delete/restore API is required.
+
+The private model/update modules separate shared data from collection reads and
+mutations, allowing independent implementation without changing public imports.
+They do not introduce an arbitrary HTTP client or additional dependencies.
 
 Existing callers continue to import and use `Transaction`. Returned posted
 objects are now its compatible subtypes; `merchant` becomes `str | None`, so
@@ -204,9 +210,10 @@ python -W error tests/browser_read_transport.py --driver /path/to/chromedriver
 git diff --check
 ```
 
-`mise run test` is the repository's configured full-suite equivalent. The update
-test module and expanded browser cases are future implementation work. None of
-these runtime commands is claimed to have run for this planning-only change.
+`mise run test` is the repository's configured full-suite equivalent. The direct
+Python commands above were used with the existing virtual environment; current
+implementation evidence is recorded in spec.md rather than inferred from the
+earlier planning-only checks.
 
 ## Constitution check and known limits
 

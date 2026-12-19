@@ -2,7 +2,7 @@
 
 **Feature branch**: `004-update-transactions`
 **Contract settled**: 2026-12-19
-**Status**: Specification and implementation plan ready; runtime code is not implemented.
+**Status**: Implemented and validated locally; PR #22 tracks publication and CI.
 **Issue**: [Read and update existing transactions #10](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/issues/10) (update portion).
 **Prerequisite**: [Spec 003](../003-read-transactions/spec.md), [PR #19](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/pull/19), including CSRF follow-up `1eefe38`.
 **Deferred lifecycle work**: [Delete/restore issue #21](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/issues/21).
@@ -364,10 +364,30 @@ checks after implementation. Additional upstream variants, Windows/Firefox live
 writes, server text limits beyond observed UI constraints, and atomic concurrency
 protection remain unverified. No further live writes are required for this MVP.
 
-## Planning disposition
+## Implementation validation (2026-12-19)
 
-No blocking product questions remain. [Plan](plan.md) fixes implementation scope
-and technical choices; [tasks](tasks.md) records ordered work and actual progress.
-Only documentation/planning is delivered here. Runtime implementation and its
-tests remain unchecked in the task list; publishing these documents does not
-complete the transaction-update feature. Publication state is tracked in the PR.
+The public method and model/error exports are implemented in everydollar_api.py.
+Private models/parsing/snapshots are in _transaction_models.py, collection reads
+and diagnostics in _transactions.py, and mutation validation/transport/readback
+in _transaction_updates.py. No dependency or login/add behavior was changed.
+
+- `python -W error -m unittest discover -s tests -p 'test*.py' -v` passed
+  **100 tests** on local macOS/Python 3.14.5: 34 read tests, 6 model tests,
+  19 update tests, and the 41 existing browser/login/add/wait tests.
+- `python -W error tests/browser_read_transport.py --driver <local-driver>`
+  passed **19 GET and 16 PUT** headless Chrome checks against invented localhost
+  responses, including actual headers, fresh tokens, wrappers, status/content
+  outcomes, redirects, and slow-body/network failures. No live account calls.
+- Independent read-path and mutation-path reviews have no outstanding findings.
+  Review caught a derived-type override edge case; strict sign consistency and
+  a regression test now cover it, along with sNaN, equal-valued wrong money types,
+  and correcting a historical zero amount.
+- Earlier authenticated research above remains separate from implementation
+  validation. The final runtime implementation was not exercised on live accounts.
+
+[Plan](plan.md) records the delivered design and validation approach;
+[tasks](tasks.md) records actual completion. Current-head CI and publication
+state are recorded in [PR #22](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/pull/22).
+Deferred allocation editing, account edits, and lifecycle APIs remain outside
+this implementation. The GET-to-PUT concurrency window and untested live
+Firefox/Windows variants remain explicit limitations.
