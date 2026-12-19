@@ -42,3 +42,17 @@
 - Issue #10 remains open for transaction updates. No PR was merged by this work.
 - Local `000-github-automation` was deleted after verifying its commits are
   contained in the login branch; the remote branch was preserved.
+
+## CSRF follow-up (2026-12-19)
+
+- [X] Attach the current browser-only `window._CSRF` token to every shared GET.
+- [X] Reject unavailable/invalid tokens before requests using the session error.
+- [X] Preserve the strict origin, timeout, redirect, privacy, and cache safeguards.
+- [X] Exercise fresh tokens, invalid tokens without network access, and wrapped
+      fetch headers in the local Chrome fixture; all 19 checks passed.
+- [X] Run full unittest discovery with warnings as errors; all 69 tests passed.
+- [X] Verify the exact revised script with one authenticated read-only Chrome GET.
+- [X] Update contract, implementation plan, and development guidance.
+
+Earlier delivery entries above are historical. Current branch/CI/publication
+status is maintained in PR #19; no merge is claimed by this follow-up.

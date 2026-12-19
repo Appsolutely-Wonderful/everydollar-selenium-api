@@ -112,3 +112,19 @@ live research are required before implementation.
   actual Windows/Firefox execution remains unverified.
 - Spec, plan, tasks, usage documentation, and validation evidence describe the
   same settled contract. No constitution exception is required.
+
+## CSRF follow-up (2026-12-19)
+
+Read `window._CSRF` inside the existing shared async transport on every GET and
+require a non-blank string after the unchanged exact-origin check. Return the
+existing session error before any request if the token is unavailable. Construct
+native Headers/Request objects and pass the Request to fetch so the page's wrapper
+does not turn init-header pairs into numeric header names. Do not pass tokens to
+Python, captures, exception messages, or logs. Retain all timeout, redirect,
+response validation, caching, and browser ownership behavior.
+
+This applies once to all endpoint callers without changing the public signature
+or introducing a dependency. It adds an explicit page-token session prerequisite;
+it does not claim read endpoints require CSRF validation server-side. The
+constitution permits this scoped behavior change, and its privacy/testing
+principles remain satisfied. Validation evidence is recorded in spec.md.
