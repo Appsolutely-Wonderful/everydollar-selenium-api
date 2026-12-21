@@ -64,3 +64,91 @@ Adds an uncategorized transaction to the account
 - merchant - string representing who was paid
 - amount - float - the transaction amount
 - type - string - the transaction type: expense or income
+
+### `EveryDollarAPI.get_transactions(...)`
+
+After `login`, read transactions using the browser's authenticated session:
+
+```python
+from datetime import date
+from everydollar_api import Transaction, TransactionAllocation
+
+transactions = api.get_transactions()  # Current month, New only
+transactions = api.get_transactions(months=3, title_contains="Amazon")
+transactions = api.get_transactions(ytd=True, status="tracked")
+transactions = api.get_transactions(month=date(2026, 10, 1), months=2, status="all")
+pending = api.get_transactions(status="pending")
+with_names = api.get_transactions(include_accounts=True)
+with_bank_descriptions = api.get_transactions(include_details=True)
+complete = api.get_transactions(include_details=True, include_accounts=True)
+```
+
+All arguments are keyword-only:
+
+| Argument | Default | Behavior |
+| --- | --- | --- |
+| `months: int \| None` | `None` | Number of calendar months, newest first; omission means one |
+| `ytd: bool` | `False` | January through today; incompatible with explicit `months` or `month` |
+| `month: date \| None` | `None` | Historical starting month; day is ignored, future months rejected |
+| `status: str` | `"new"` | `new`, `tracked`, `deleted`, `pending`, or `all` (including Pending) |
+| `title_contains: str \| None` | `None` | Case-insensitive substring of `merchant`; empty string matches all |
+| `save_responses: bool` | `False` | Save private monthly list diagnostics; never reuse them as a cache |
+| `include_details: bool` | `False` | Fetch full details once per matching posted transaction |
+| `include_accounts: bool` | `False` | Fetch accounts once to resolve account/institution names |
+
+The current month ends today using the machine's calendar. Completed months use
+inclusive first/last dates. Each month uses one sequential list GET. Default
+reads return monthly fields, including allocations and account IDs, with no
+posted detail or accounts GETs. Monthly nulls remain `None`, including the
+original bank description when unavailable. Notes/check numbers supplied by
+the monthly response are preserved.
+
+Set `include_details=True` for one sequential detail GET per matching posted
+transaction; full details supply bank descriptions and are authoritative for
+all posted fields. Set `include_accounts=True` independently for one accounts
+GET to resolve account and institution names; otherwise those names stay `None`.
+Missing account matches also keep names `None`. Neither flag is needed to retain
+the account IDs supplied by the transaction endpoint.
+
+Pending uses its separate endpoint once per call and provides its own description
+without detail GETs. For one nonempty month, `status="all"` uses 2 GETs by default,
+3 with account names, and an additional N GETs with details for N matching posted
+transactions. Posted-only reads omit the Pending GET. No transaction cards are
+opened and no account data is changed. Requests use normal browser HTTP caching
+and upstream headers; no local response cache, retries, or automatic sign-in.
+
+Results are `Transaction` dataclasses, with signed `Decimal` dollar amounts,
+`date` dates, `merchant`, `description`, account IDs/names, institution names,
+check numbers, notes, deletion dates and a tuple of `TransactionAllocation`
+models. Negative amounts are expenses, positive amounts income, zero has
+`type=None`. Deleted status takes precedence over retained allocations; otherwise
+allocated transactions are Tracked and unallocated transactions are New.
+Splits retain all allocations and their original signs/order.
+See the [exact fields and types](specs/003-read-transactions/spec.md#returned-models).
+
+Pending preserves its aware UTC `transaction_datetime`; its `date` is the UTC
+calendar date. Pending provides only the current snapshot, even for historical
+queries. Unavailable Pending fields are `None` or an empty allocation tuple.
+Results sort by date descending, then source and ID ascending. With
+`include_details=True`, filters are reapplied to authoritative details if a
+transaction changes during retrieval; sequential reads are not an atomic
+snapshot.
+
+Argument errors raise `TypeError`/`ValueError` before browser access. Requests use
+`api.timeout` (30 seconds by default) and restore the previous Selenium script
+timeout. Timeouts raise `TimeoutError`, session/redirect/401/403 errors raise
+`PermissionError`, other HTTP/network/schema errors raise `RuntimeError`, and
+requested capture failures raise `OSError`. A failed required request raises
+without returning partial results. HTTP 429 reports a safe retry duration when
+available; the caller decides whether to try again.
+
+With `save_responses=True`, validated monthly list JSON is written atomically to
+unique runs under ignored `artifacts/transactions/`, relative to the module.
+A `COMPLETE` marker appears only after the entire read succeeds. Files contain
+private financial data. Details, accounts and Pending are not captured; a
+Pending-only call creates no capture directory. Captures are diagnostics, not
+an export or offline read mode.
+
+Live research covered approximately 200 transactions per month (maximum 197).
+There is no client count cap; upstream maximum counts or hidden truncation remain
+unknown. Large synthetic test results do not establish upstream capacity.

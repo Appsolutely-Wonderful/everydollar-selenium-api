@@ -260,3 +260,64 @@ supported yet.
 Source packaging and the CLI are planned in
 [issue #11](https://github.com/Appsolutely-Wonderful/everydollar-selenium-api/issues/11).
 Add and validate installation/build commands when that packaging exists.
+
+## Read-transactions validation
+
+Spec 003 adds `get_transactions` while preserving the login and UI-based add
+methods. Its implementation lives in `_transactions.py`; the public method and
+read model imports remain in `everydollar_api.py`. No extra dependency is needed.
+
+Run the synthetic read tests, then the full suite:
+
+```sh
+python -W error -m unittest discover -s tests -p 'test_read_transactions.py' -v
+mise run test
+```
+
+The fixtures are invented in the test module. Coverage includes monthly/YTD
+bounds, status lifecycle and full splits, all four independent enrichment-flag
+combinations (zero detail/accounts GETs by default), authoritative opt-in details,
+Pending UTC dates, account joins, duplicates, safe failures, timeout restoration,
+and atomic diagnostic captures. Generated 1,000/5,000/10,000-row months validate
+client behavior only. Never copy actual HARs, account responses, session cookies,
+or CSRF tokens into test fixtures.
+
+Every transaction read requires the current EveryDollar page's `window._CSRF`
+value. The browser transport attaches it in memory as `X-CSRF-TOKEN` to each
+same-origin GET. Do not log or persist the token; read failures before a request
+also occur when the authenticated page does not expose a valid token.
+
+Response captures under `artifacts/transactions/` contain private financial data.
+They are ignored, opt-in, and never read as a cache. Incomplete runs lack the
+`COMPLETE` marker. The browser continues to honor upstream cache headers.
+
+A live Chrome smoke test of the initial implementation returned 110 December
+rows using 109 GETs with both enrichments active. Both enrichments are now
+independent opt-ins: include_details=False and include_accounts=False by default.
+Default reads retain monthly data and IDs; names stay None and monthly null
+descriptions stay None. Pending descriptions are provided directly. A subsequent
+live smoke test confirmed the same 110 rows with just 2 GETs under these defaults,
+with account IDs preserved and all four Pending descriptions available.
+Native Windows/Firefox and live expired-session handling remain unverified;
+credential-free unit tests do not establish those platform or upstream guarantees.
+
+For an opt-in real-browser transport check using only a temporary local HTTP
+server, run from the repository root:
+
+```sh
+python -W error tests/browser_read_transport.py \
+  --browser-binary /path/to/chrome --driver /path/to/chromedriver
+```
+
+Both executable arguments may be omitted when Selenium can discover them. This
+opens an isolated headless profile and checks the actual async script against
+synthetic JSON, HTML, malformed content, unsafe integers, redirects, rate-limit
+responses, network failures and a slow body. Only the script's origin guard is
+substituted for the localhost fixture; a separate check confirms the production
+guard rejects localhost. No production origin override exists in the library.
+This check is separate from `mise run test` and needs no account credentials.
+
+On 2026-12-18, the implementation passed 28 focused read tests and the full
+65-test suite on macOS/Python 3.14.5. The local Chrome fixture passed all 11
+transport checks. This is local implementation evidence, not a live EveryDollar
+or native Windows/Firefox result.
