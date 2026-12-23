@@ -19,8 +19,7 @@ class WaitUntilTests(unittest.TestCase):
                     with self.assertRaises(TimeoutException):
                         wait.until(condition)
                 self.assertEqual(condition.call_count, 2)
-                self.assertEqual(sleep.call_count, 2)
-                sleep.assert_called_with(0.01)
+                sleep.assert_called_once_with(0.01)
 
     def test_until_returns_immediately_or_retries_ignored_conditions(self):
         driver = Mock()
