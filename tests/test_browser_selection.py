@@ -62,9 +62,6 @@ class BrowserSelectionTests(unittest.TestCase):
                         self.assertEqual(
                             options.arguments, ["--headless"] if headless else []
                         )
-                        if browser == "firefox" and binary is not None:
-                            # Selenium 4.7.2 opens a log even with a mocked driver.
-                            self.addCleanup(options.binary._log_file.close)
                         self.assertIs(api.driver, selected.return_value)
                         if browser == "firefox":
                             self.assertIsInstance(options, FirefoxOptions)

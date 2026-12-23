@@ -1,9 +1,7 @@
 """
 Functions for interacting with the EveryDollar website
 
-pre-requisites:
-install geckodriver https://github.com/mozilla/geckodriver/releases
-pip install selenium
+Install requirements.txt; Selenium Manager provisions compatible browser drivers.
 
 Credits: This is possible thanks to the developers of selenium and selenium-python
 """
@@ -17,7 +15,17 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.firefox.options import Options
 from selenium.common.exceptions import ElementClickInterceptedException, StaleElementReferenceException
 from time import monotonic
-from datetime import datetime
+from datetime import date, datetime
+
+from _transaction_models import (
+    Transaction, TransactionAllocation, ManualTransaction, SyncedTransaction,
+    PendingTransaction,
+)
+from _transactions import read_transactions as _read_transactions
+from _transaction_updates import (
+    TransactionConflictError, TransactionWriteError,
+    update_transaction as _update_transaction,
+)
 
 class EveryDollarAPI:
     """
@@ -190,6 +198,28 @@ class EveryDollarAPI:
                 )
             break
         print("Successfully logged in")
+
+    def get_transactions(self, *, months: int | None = None, ytd: bool = False,
+                         month: date | None = None, status: str = "new",
+                         title_contains: str | None = None,
+                         save_responses: bool = False,
+                         include_details: bool = False,
+                         include_accounts: bool = False) -> list[Transaction]:
+        """Read transactions through the authenticated browser; see spec 003."""
+        return _read_transactions(
+            self.driver, self.timeout, months=months, ytd=ytd, month=month,
+            status=status, title_contains=title_contains, save_responses=save_responses,
+            include_details=include_details, include_accounts=include_accounts,
+        )
+
+    def update_transaction(self, transaction: Transaction) -> Transaction:
+        """Save allowed edits to a library-read transaction and verify the result.
+
+        The returned object has a fresh edit baseline. Writes are never retried;
+        TransactionWriteError reports rejected, unknown, or unverified outcomes
+        and an applied outcome when only post-save browser cleanup failed.
+        """
+        return _update_transaction(self.driver, self.timeout, transaction)
 
     def _open_transaction_menu(self):
         self._wait_for_load(By.XPATH, self.ADD_TRANSACTION_BTN_XPATH)

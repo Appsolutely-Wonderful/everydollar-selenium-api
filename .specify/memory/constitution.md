@@ -1,8 +1,8 @@
 # EveryDollar Selenium API Constitution
 
-Version: 1.1.0
+Version: 1.2.0
 Ratified: 2026-12-15
-Last amended: 2026-12-15
+Last amended: 2026-12-19
 
 ## I. Preserve existing callers
 
@@ -22,6 +22,14 @@ approved feature explicitly changes the automation technology.
 Prefer existing project patterns, the standard library, and direct Selenium APIs.
 Do not add frameworks, abstractions, or dependencies without a demonstrated need.
 Preserve the existing source layout unless a scoped feature requires changing it.
+Use standard-library dataclasses for new structured public API request and
+response models. Prefer passing a request dataclass when an operation accepts a
+structured group of fields. Reuse the same dataclass for reads and updates when
+appropriate, with an explicit policy for writable fields. Dataclass metadata may
+describe that policy, but update operations must enforce it; metadata alone does
+not restrict assignment. Separate models only when their contracts require it.
+Preserve existing caller contracts; this convention does not require retrofitting
+current methods. Feature specs define each model's fields, defaults, and validation.
 Keep runtime code and tests portable across macOS and Windows. Use native path
 handling and standard browser discovery; keep executable paths configurable.
 Document shell-specific commands separately and distinguish portable design from
@@ -60,3 +68,11 @@ Added explicit macOS/Windows portability guidance so local browser setup does no
 become a platform requirement. Applies to the login/inspection and Chromium
 feature specifications, their tests, and the development guide. Existing behavior
 and dependency choices are unchanged by this principle.
+
+### Amendment 1.2.0 (2026-12-19)
+
+Adopted dataclasses as the default for structured public request/response models
+at the user's direction. This extends spec 003's existing read-model pattern to
+spec 004's shared read/update Transaction model and future specifications, keeping
+the API object-oriented without adding dependencies. Existing signatures remain
+compatible; no change to spec 003's read dataclasses is required.
