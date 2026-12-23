@@ -1,9 +1,7 @@
 """
 Functions for interacting with the EveryDollar website
 
-pre-requisites:
-install geckodriver https://github.com/mozilla/geckodriver/releases
-pip install selenium
+Install requirements.txt; Selenium Manager provisions compatible browser drivers.
 
 Credits: This is possible thanks to the developers of selenium and selenium-python
 """

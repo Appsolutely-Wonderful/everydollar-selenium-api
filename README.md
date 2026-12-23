@@ -34,11 +34,15 @@ Or select Chrome/Chromium:
 api = EveryDollarAPI(headless=True, browser="chromium")
 ```
 
-Install the selected browser and its compatible driver: Firefox/geckodriver or
-Chrome/Chromium/chromedriver. Selenium must be able to discover the driver,
-usually through `PATH`. Optional `browser_binary` selects a nonstandard browser
-executable; it is not the driver path. Unsupported browser names raise `ValueError`.
-Both browsers support headed and headless sessions.
+Install the selected browser. Selenium Manager, included with the pinned Selenium
+release, normally discovers the browser, obtains a compatible driver when needed,
+and caches it for later runs. The first launch may need network access to
+Selenium's driver-download endpoints. An existing driver on `PATH` can take
+precedence, so remove or update a stale override if versions do not match.
+Optional `browser_binary` selects a nonstandard browser executable; it is not the
+driver path. For offline use, make a compatible driver available to Selenium
+through its normal discovery options. Unsupported browser names raise
+`ValueError`. Both browsers support headed and headless sessions.
 
 See [browser prerequisites and checks](docs/DEVELOPMENT.md#check-real-browser-startup-separately)
 for portable setup and validation guidance. Browser selection does not change

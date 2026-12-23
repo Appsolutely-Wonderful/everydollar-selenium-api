@@ -17,3 +17,7 @@ run = [
 [tasks.test]
 description = "Run credential-free unit tests"
 run = 'python -W error -m unittest discover -s tests -p "test*.py" -v'
+
+[tasks.browser-smoke]
+description = "Check Firefox startup and local rendering without account access"
+run = "python -W error -m scripts.browser_smoke"

@@ -85,11 +85,11 @@ with `Remove-Item Env:MISE_PYTHON_VERSION`. Changing this override does not
 recreate an existing `.venv`; check its interpreter before relying on the
 selected version.
 
-Use the checked-in dependency pins when establishing a baseline. The current
-dependency set uses Selenium 4.7.2. Treat local validation evidence as distinct
-from a declaration of a supported Python version range or current-browser
-compatibility. The baseline library currently starts Firefox only; the standalone
-inspection command can select Firefox or Chromium.
+Use the checked-in dependency pins when establishing a baseline. The dependency
+set pins Selenium 4.55.0. The library supports Firefox by default and Chromium
+when selected through its public constructor. This pin does not declare a
+supported Python version range or prove compatibility with every installed
+browser version; use the browser smoke check below to validate the current host.
 
 ## Run automated tests
 
@@ -136,12 +136,11 @@ discovery command as `mise run test`.
 Each test job adds its outcome and test totals to the GitHub Actions summary,
 including when tests fail. Individual test results and failure details remain
 in the test-step log.
-No credentials, live-site checks, driver installation, or browser launch are
-part of unit CI. Future browser integration will start as four manually dispatched
-jobs: Windows/macOS × Firefox/Chromium, using local fixtures and the highest
-supported Python version (currently 3.15). Implementation follows browser support.
-Automated live EveryDollar validation is deferred; no contributor credentials
-are required or requested.
+No credentials, live-site checks, or browser launches are part of unit CI. The
+local browser smoke check below uses a data URL and makes no EveryDollar request.
+Automated browser integration remains a separate future CI change; automated live
+EveryDollar validation is deferred. No contributor credentials are required or
+requested by unit tests or the local browser smoke check.
 
 Job/check names are configured as `Unit tests (<runner>, Python <version>)`,
 for example `Unit tests (windows-latest, Python 3.15)`. Maintainers can require
@@ -163,36 +162,64 @@ establish that the hosted matrix or scheduled dependency updates have run.
 ## Check real browser startup separately
 
 `EveryDollarAPI(headless, *, browser="firefox", browser_binary=None)` supports
-Firefox/geckodriver (the default) and Chrome/Chromium/chromedriver. The standalone
-inspection command supports the same browser choices. Install the selected
-browser and provide its compatible driver.
+Firefox by default and Chrome/Chromium when selected. Selenium Manager ships
+with Selenium and handles normal browser-driver discovery. With Selenium 4.11
+and later, its Chrome for Testing support can obtain a compatible ChromeDriver
+and cache it when no suitable driver is available. This project pins Selenium
+4.55.0. The first launch may need network access; later launches can reuse the
+local Selenium cache. The standalone inspection command supports the same
+browser choices.
 
-The project pins Selenium 4.7.2. If Selenium cannot find or manage a compatible
-driver for the installed browser, install the matching driver yourself and make
-it available on `PATH`. Confirm the browser and driver versions before testing;
-browser auto-updates can make an existing driver incompatible. A supplied
-`browser_binary` selects the browser executable and does not set the driver path.
+Run the explicit, credential-free smoke check from the repository root:
 
-For a library browser smoke check:
+```bash
+mise run browser-smoke
+mise exec -- python -m scripts.browser_smoke --browser chromium
+```
 
-1. Record the operating system, Python, Selenium, browser, and driver versions.
-2. Construct `EveryDollarAPI(headless=True, browser="chromium")` (or
-   `browser="firefox"`) and load a harmless local or
-   `data:` page, checking that the expected content loads.
-3. Repeat with `headless=False` where a display is available.
-4. Verify that the selected browser and its driver are discoverable.
-5. Ensure the WebDriver session is terminated, including when the check fails.
-6. Record results separately from mocked tests and identify unavailable combinations.
+The task uses headless Firefox by default, matching the API. The module command
+can select `--browser chromium` or `--browser firefox`; add `--headed` when a
+display is available. It opens a local `data:` page, verifies the expected content, prints
+the detected browser and driver versions, and calls `quit()` to terminate the
+WebDriver session even when a check fails. It does not log in or contact
+EveryDollar. The check may cause Selenium Manager to download and cache a driver
+on first use; the Python dependency setup task itself does not launch a browser.
 
-No account login or transaction creation is needed. The existing cleanup code
-calls `driver.close()`, which closes a window rather than guaranteeing complete
-session termination; smoke-check teardown must account for that limitation.
+If Selenium Manager cannot start a session, preserve and inspect its original
+diagnostic. Check that the selected browser is installed and runnable, outbound
+network/proxy access to Selenium's driver sources is available for first use,
+and the user cache is writable. A stale driver earlier on `PATH` can override
+Selenium Manager's choice; remove it or make it compatible. For offline systems,
+provide a compatible driver through Selenium's supported discovery options.
+`browser_binary` selects the browser executable, not the driver. Do not respond
+to every startup failure by downloading a driver: missing browsers, blocked
+downloads, proxy errors, unsupported platforms, bad executable permissions, and
+stale overrides can produce different Selenium errors.
+
+See [Selenium Manager](https://www.selenium.dev/documentation/selenium_manager/)
+for its discovery, download, cache, and configuration behavior. Selenium Manager
+can also provision supported browser binaries under its configuration. The
+validation here uses the already installed Chrome; no Firefox installation is
+required or performed by the unit suite.
 
 Existing positional and keyword `headless` calls continue to select Firefox.
 `browser_binary` accepts the native executable path on macOS or Windows; no
 operating-system-specific path is embedded in the library. Unknown browser
 names fail before a driver starts. Login and transaction methods are unchanged
 by browser selection.
+
+### Selenium Manager validation
+
+On macOS arm64 with Python 3.14.5, Selenium 4.55.0 started installed Chrome
+159.0.8154.113 using Selenium Manager with no ChromeDriver on `PATH` and an empty
+Selenium cache. It selected ChromeDriver 159.0.8154.112. A second run with
+download access unavailable reused the cached driver at the same path; its
+content hash was unchanged. The credential-free unit suite passed **108 tests**,
+and the local Chrome browser fixture passed **19 GET and 16 PUT checks**.
+
+Firefox was not installed for this validation, and Windows was not tested. These
+results verify Chrome driver provisioning and cache reuse on this macOS host;
+they do not establish Firefox or Windows browser startup.
 
 ## Modern login behavior and validation
 
